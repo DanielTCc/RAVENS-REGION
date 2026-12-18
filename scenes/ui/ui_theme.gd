@@ -117,3 +117,16 @@ static func plain_label(text: String, size := 10) -> Label:
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 	return l
+
+
+## Pone [param panel] en el centro de la vista ahora y cada vez que cambie su tamaño
+## (rotar el teléfono o cambiar el tamaño de la ventana).
+static func keep_centered(panel: Control) -> void:
+	var center := func():
+		if panel.is_inside_tree() and panel.visible:
+			panel.reset_size()
+			panel.position = ((panel.get_viewport_rect().size - panel.size) * 0.5).floor()
+	if panel.is_inside_tree() and not panel.get_meta("centered", false):
+		panel.set_meta("centered", true)
+		panel.get_viewport().size_changed.connect(center)
+	center.call()

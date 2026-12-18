@@ -47,6 +47,8 @@ enum Marker { SELECT, VALID, INVALID, MEMORY }
 
 @export var setup: EcosystemSetup = preload("res://data/worlds/prototype.tres")
 @export var status_label: Label
+## Avisa que cambió el texto de [member status_label] (la escena lo acomoda).
+signal status_updated
 ## Muestra radio de percepción, camino y recuerdos.
 @export var debug_overlay: bool = true
 
@@ -230,8 +232,7 @@ func _refresh() -> void:
 		else:
 			lines.append("%s · murió de %s (%s)" % [crow.name, HistoryText.need_name(crow.death_cause), SimTime.format(crow.death_tick)])
 	status_label.text = "\n".join(lines)
-	status_label.size = Vector2.ZERO
-	status_label.position.y = get_viewport_rect().size.y - status_label.get_combined_minimum_size().y - 2
+	status_updated.emit()
 
 
 static func _scores_text(scores: Dictionary) -> String:

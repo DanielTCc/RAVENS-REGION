@@ -63,7 +63,7 @@ func refresh() -> void:
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.custom_minimum_size = Vector2(300, 30)
+		b.custom_minimum_size = Vector2(minf(300, get_viewport_rect().size.x - 70), 30)
 		b.add_theme_font_size_override("font_size", 9)
 		b.icon = UiTheme.icon(_icons, SaveIcon.SAVE if mode == Mode.SAVE else SaveIcon.LOAD)
 		b.text = "Ranura %d · %s" % [i + 1, info.text]
@@ -116,5 +116,4 @@ func _on_delete_pressed(slot: int) -> void:
 
 
 func _center() -> void:
-	reset_size()
-	position = (get_viewport_rect().size - size) * 0.5
+	UiTheme.keep_centered(self)
