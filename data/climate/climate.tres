@@ -1,0 +1,114 @@
+[gd_resource type="Resource" script_class="ClimateDef" format=3]
+
+[ext_resource type="Script" path="res://src/world/climate/climate_def.gd" id="1_climate"]
+[ext_resource type="Script" path="res://src/world/climate/season_def.gd" id="2_season"]
+[ext_resource type="Script" path="res://src/world/climate/weather_def.gd" id="3_weather"]
+
+[sub_resource type="Resource" id="w_clear"]
+script = ExtResource("3_weather")
+id = &"clear"
+display_name = "Despejado"
+food_regen_mult = 1.0
+water_regen_mult = 1.0
+perception_mult = 1.0
+energy_decay_mult = 1.0
+temperature_offset = 1.0
+icon_index = 0
+
+[sub_resource type="Resource" id="w_cloudy"]
+script = ExtResource("3_weather")
+id = &"cloudy"
+display_name = "Nublado"
+food_regen_mult = 1.0
+water_regen_mult = 1.0
+perception_mult = 0.9
+energy_decay_mult = 1.0
+temperature_offset = -2.0
+icon_index = 1
+
+[sub_resource type="Resource" id="w_rain"]
+script = ExtResource("3_weather")
+id = &"rain"
+display_name = "Lluvia"
+food_regen_mult = 1.1
+water_regen_mult = 3.0
+perception_mult = 0.85
+energy_decay_mult = 1.1
+temperature_offset = -3.0
+icon_index = 2
+
+[sub_resource type="Resource" id="w_snow"]
+script = ExtResource("3_weather")
+id = &"snow"
+display_name = "Nieve"
+food_regen_mult = 0.5
+water_regen_mult = 0.5
+perception_mult = 0.7
+energy_decay_mult = 1.3
+temperature_offset = -4.0
+icon_index = 3
+
+[sub_resource type="Resource" id="w_storm"]
+script = ExtResource("3_weather")
+id = &"storm"
+display_name = "Tormenta"
+food_regen_mult = 1.0
+water_regen_mult = 4.0
+perception_mult = 0.7
+energy_decay_mult = 1.3
+temperature_offset = -4.0
+icon_index = 4
+
+[sub_resource type="Resource" id="s_0"]
+script = ExtResource("2_season")
+display_name = "Primavera"
+food_regen_mult = 1.1
+water_regen_mult = 1.2
+hunger_decay_mult = 1.0
+thirst_decay_mult = 1.0
+energy_decay_mult = 1.0
+temperature = 14.0
+temperature_swing = 6.0
+weather_weights = {"clear": 4, "cloudy": 3, "rain": 3, "storm": 1}
+
+[sub_resource type="Resource" id="s_1"]
+script = ExtResource("2_season")
+display_name = "Verano"
+food_regen_mult = 1.0
+water_regen_mult = 0.6
+hunger_decay_mult = 1.0
+thirst_decay_mult = 1.3
+energy_decay_mult = 1.0
+temperature = 24.0
+temperature_swing = 7.0
+weather_weights = {"clear": 6, "cloudy": 2, "rain": 1, "storm": 1}
+
+[sub_resource type="Resource" id="s_2"]
+script = ExtResource("2_season")
+display_name = "Otoño"
+food_regen_mult = 1.4
+water_regen_mult = 1.0
+hunger_decay_mult = 1.0
+thirst_decay_mult = 1.0
+energy_decay_mult = 1.05
+temperature = 12.0
+temperature_swing = 5.0
+weather_weights = {"clear": 3, "cloudy": 4, "rain": 3, "storm": 1}
+
+[sub_resource type="Resource" id="s_3"]
+script = ExtResource("2_season")
+display_name = "Invierno"
+food_regen_mult = 0.6
+water_regen_mult = 0.8
+hunger_decay_mult = 1.1
+thirst_decay_mult = 0.9
+energy_decay_mult = 1.2
+temperature = 1.0
+temperature_swing = 4.0
+weather_weights = {"clear": 3, "cloudy": 3, "snow": 4, "storm": 1}
+
+[resource]
+script = ExtResource("1_climate")
+seasons = Array[ExtResource("2_season")]([SubResource("s_0"), SubResource("s_1"), SubResource("s_2"), SubResource("s_3")])
+weathers = Array[ExtResource("3_weather")]([SubResource("w_clear"), SubResource("w_cloudy"), SubResource("w_rain"), SubResource("w_snow"), SubResource("w_storm")])
+weather_change_hours = 6

@@ -18,6 +18,8 @@ extends Resource
 @export var area: Rect2 = Rect2(16, 48, 608, 296)
 ## Generador de la cuadrícula del mundo. Si es null no hay terreno ni navegación.
 @export var world_gen: WorldGenDef
+## Estaciones y clima. Si es null no tienen efecto.
+@export var climate: ClimateDef
 ## Radio (unidades) del territorio que cada cuervo ya conoce al nacer: recuerda
 ## las fuentes que hay en él. 0 = nace sin saber nada.
 @export var initial_knowledge_radius: float = 0.0
@@ -29,6 +31,7 @@ extends Resource
 func build(rng: RandomNumberGenerator) -> EcosystemState:
 	var eco := EcosystemState.new()
 	eco.seed = rng.randi()
+	eco.set_climate(climate)
 	if world_gen != null:
 		eco.set_grid(world_gen.generate(rng))
 	var used := {}

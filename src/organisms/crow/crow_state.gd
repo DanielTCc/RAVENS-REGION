@@ -77,7 +77,7 @@ func tick(world, tick_index: int) -> bool:
 	if not alive:
 		return false
 	age_ticks += 1
-	needs.decay()
+	needs.decay(world.decay_multipliers(needs.defs.keys()))
 	perceive(world, tick_index)
 	_decide(world, tick_index)
 	var was_consuming := action == Action.CONSUMING

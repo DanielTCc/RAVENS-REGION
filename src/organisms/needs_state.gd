@@ -23,9 +23,10 @@ func change(id: StringName, delta: float) -> void:
 
 
 ## Aplica el decaimiento de un tick a todas las necesidades.
-func decay() -> void:
+## [param mults] (opcional) multiplica el decaimiento de cada una (estación, clima).
+func decay(mults: Dictionary = {}) -> void:
 	for id in defs:
-		change(id, -defs[id].decay_per_tick)
+		change(id, -defs[id].decay_per_tick * float(mults.get(id, 1.0)))
 
 
 func is_urgent(id: StringName) -> bool:

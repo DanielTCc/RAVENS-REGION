@@ -31,13 +31,13 @@ func consume(requested: float) -> float:
 	return taken
 
 
-## Regenera un tick. Devuelve true si la fuente pasó de vacía a disponible.
-func tick() -> bool:
+## Regenera un tick ([param regen_mult] viene de la estación y el clima). Devuelve true si la fuente pasó de vacía a disponible.
+func tick(regen_mult: float = 1.0) -> bool:
 	if cooldown_left > 0:
 		cooldown_left -= 1
 		return false
 	var was_empty := is_empty()
-	amount = minf(def.capacity, amount + def.regen_per_tick)
+	amount = minf(def.capacity, amount + def.regen_per_tick * regen_mult)
 	return was_empty and not is_empty()
 
 

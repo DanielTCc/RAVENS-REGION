@@ -13,6 +13,7 @@ static func effective_radius(def: PerceptionDef, world, pos: Vector2, tick: int)
 	var r := def.radius
 	if SimTime.is_night(tick):
 		r *= def.night_multiplier
+	r *= world.perception_multiplier()
 	if world.grid != null:
 		var t: TerrainDef = world.grid.get_terrain(world.grid.world_to_cell(pos))
 		if t != null:

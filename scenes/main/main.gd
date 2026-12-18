@@ -433,9 +433,20 @@ func _clamp_camera() -> void:
 func _on_ticked(tick: int) -> void:
 	if _history != null:
 		_history.refresh()
-	_label.text = "%s\n%s · semilla %d" % [
+	var climate_line := ""
+	var eco: EcosystemState = _view.ecosystem
+	if eco != null and eco.climate != null:
+		var w := eco.climate.weather_def()
+		climate_line = "\n%s · %d °C" % [w.display_name if w else "", roundi(eco.climate.temperature(tick))]
+	_label.text = "%s%s\n%s · semilla %d" % [
 		SimTime.format(tick),
+		climate_line,
 		"En pausa" if Simulation.clock.paused else "Velocidad x%d" % int(Simulation.clock.time_scale),
 		Simulation.random.world_seed,
 	]
 	_label.size = Vector2.ZERO  # el panel se ajusta al texto
+	if _hint != null:
+		var bottom := _label.position.y + _label.get_combined_minimum_size().y
+		_hint.position.y = bottom + 2
+		if _history != null:
+			_history.position.y = bottom + 14
