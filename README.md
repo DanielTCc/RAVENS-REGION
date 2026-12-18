@@ -30,6 +30,13 @@ Simulación de ecosistema 2D (top-down, pixel art) en **Godot 4.8**, centrada en
 
 Semilla del mundo: `godot --path . -- --seed=42` (sin argumento usa `Simulation.DEFAULT_SEED`).
 
+## Exportar (Windows y Android)
+
+`export_presets.cfg` trae las configuraciones **Windows** (`build/windows/RavensRegion.exe`, un solo
+archivo) y **Android** (`build/android/RavensRegion.apk`, arm64, horizontal, sin permisos). Hay que
+instalar una vez las plantillas de exportación y, para Android, el JDK 17 y el SDK (Godot 4.8 los
+descarga con el botón *Setup Android Build*). Pasos completos en [docs/exportar.md](docs/exportar.md).
+
 ## Estructura
 
 ```
