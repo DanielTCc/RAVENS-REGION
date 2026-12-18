@@ -1,9 +1,13 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scenes/main/main.gd" id="1_main"]
+[ext_resource type="PackedScene" path="res://scenes/world/ecosystem_view.tscn" id="2_eco"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
+
+[node name="EcosystemView" parent="." node_paths=PackedStringArray("status_label") instance=ExtResource("2_eco")]
+status_label = NodePath("../HUD/CrowLabel")
 
 [node name="HUD" type="CanvasLayer" parent="."]
 
@@ -12,4 +16,11 @@ offset_left = 8.0
 offset_top = 8.0
 offset_right = 400.0
 offset_bottom = 48.0
+text = "..."
+
+[node name="CrowLabel" type="Label" parent="HUD"]
+offset_left = 8.0
+offset_top = 320.0
+offset_right = 632.0
+offset_bottom = 352.0
 text = "..."

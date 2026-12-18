@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="CrowDef" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://src/organisms/crow/crow_def.gd" id="1_crow"]
+[ext_resource type="Script" path="res://src/organisms/need_def.gd" id="2_need"]
+
+[sub_resource type="Resource" id="need_hunger"]
+script = ExtResource("2_need")
+id = &"hunger"
+max_value = 100.0
+initial_value = 80.0
+decay_per_tick = 0.08
+urgent_threshold = 45.0
+satisfied_threshold = 95.0
+
+[sub_resource type="Resource" id="need_thirst"]
+script = ExtResource("2_need")
+id = &"thirst"
+max_value = 100.0
+initial_value = 80.0
+decay_per_tick = 0.12
+urgent_threshold = 45.0
+satisfied_threshold = 95.0
+
+[sub_resource type="Resource" id="need_energy"]
+script = ExtResource("2_need")
+id = &"energy"
+max_value = 100.0
+initial_value = 90.0
+decay_per_tick = 0.04
+urgent_threshold = 25.0
+satisfied_threshold = 95.0
+
+[resource]
+script = ExtResource("1_crow")
+species_id = &"crow"
+needs = Array[ExtResource("2_need")]([SubResource("need_hunger"), SubResource("need_thirst"), SubResource("need_energy")])
+rest_need = &"energy"
+rest_recovery_per_tick = 0.6
+move_speed = 2.0
+move_energy_cost_per_tick = 0.05
+intake_per_tick = 2.0
+reach_distance = 4.0
