@@ -54,6 +54,27 @@ func _on_tick(tick: int) -> void:
 		pass
 ```
 
+## Necesidades, recursos y muerte
+
+Lógica pura (RefCounted) avanzada por `Simulation.ticked`; los nodos solo observan y dibujan.
+
+- **Datos** (`data/`, Resources `.tres` editables en el inspector):
+  - `data/organisms/crow.tres` (`CrowDef`): necesidades `hunger`, `thirst`, `energy` (`NeedDef`:
+    máximo, valor inicial, caída por tick, umbral urgente y de saciedad), velocidad, consumo, descanso.
+  - `data/resources/berry_bush.tres`, `water_pond.tres` (`ResourceDef`): capacidad, regeneración
+    por tick, enfriamiento tras agotarse, necesidad que satisfacen.
+  - `data/worlds/prototype.tres` (`EcosystemSetup`): cuántos cuervos y fuentes, y en qué área.
+- **Estado**: `NeedsState`, `CrowState` (`src/organisms/`), `ResourceSource`, `EcosystemState` (`src/world/`).
+  Cada clase tiene `to_dict()` para persistencia.
+- **Reglas**: cada necesidad es una reserva (100 = satisfecha). Baja por tick; moverse gasta energía extra.
+  El cuervo atiende la necesidad urgente más baja, vuela a la fuente no vacía más cercana y consume
+  hasta saciarse; la energía se recupera descansando. Si cualquier reserva llega a 0, muere para
+  siempre y se registra un evento `crow_died` con la causa. Las fuentes se agotan, esperan su
+  enfriamiento y se regeneran hasta su capacidad.
+- **Provisional**: el cuervo conoce todas las fuentes; la percepción y la memoria espacial lo reemplazarán.
+
+Tests: `godot --headless --path . -s res://tests/test_needs_simulation.gd`
+
 ## Tests
 
 ```
