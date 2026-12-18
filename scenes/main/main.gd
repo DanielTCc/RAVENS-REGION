@@ -42,6 +42,8 @@ var _press_pos := Vector2.INF
 var _dragging := false
 var _touches := {}  # índice -> posición en pantalla (para pellizcar)
 var _theme: Theme
+## Si es true y hay un cuervo seleccionado, la cámara lo sigue (con zoom).
+var follow_selected := true
 var _speed_icons: Texture2D
 var _tool_icons: Texture2D
 
@@ -191,6 +193,21 @@ func _set_tool(t: Tool) -> void:
 	_view.preview_pos = Vector2.INF
 
 
+func _process(delta: float) -> void:
+	_follow_crow(delta)
+
+
+## Con zoom, la cámara sigue suavemente al cuervo seleccionado. Arrastrar la
+## cámara deja de seguirlo; volver a tocar un cuervo lo retoma.
+func _follow_crow(delta: float) -> void:
+	var crow: CrowState = _view.selected_crow
+	if not follow_selected or crow == null or _camera.zoom.x <= MIN_ZOOM + 0.001:
+		return
+	var target: Vector2 = _view.draw_position(crow)
+	_camera.position = _camera.position.lerp(target, minf(1.0, delta * 6.0))
+	_clamp_camera()
+
+
 # --- Entrada ---------------------------------------------------------------
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -243,6 +260,7 @@ func _on_mouse_motion(event: InputEventMouseMotion) -> void:
 			_dragging = true
 			panning = true
 	if panning:
+		follow_selected = false
 		_camera.position -= event.relative / _camera.zoom
 		_clamp_camera()
 	_update_preview(_to_world(event.position))
@@ -268,6 +286,8 @@ func _apply_tool(pos: Vector2) -> void:
 	match tool:
 		Tool.INSPECT:
 			_view.select_at(pos)
+			if _view.selected_crow != null:
+				follow_selected = true
 		Tool.BUSH:
 			_view.place_source(_view.setup.food_def, pos)
 		Tool.WATER:
