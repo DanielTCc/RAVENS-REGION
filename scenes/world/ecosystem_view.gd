@@ -134,6 +134,8 @@ func _refresh() -> void:
 		else:
 			lines.append("%s · murió por %s (tick %d)" % [crow.name, crow.death_cause, crow.death_tick])
 	status_label.text = "\n".join(lines)
+	status_label.size.y = 0
+	status_label.position.y = get_viewport_rect().size.y - status_label.get_combined_minimum_size().y - 2
 
 
 static func _scores_text(scores: Dictionary) -> String:
