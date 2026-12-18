@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_res")
 id = &"water_pond"
+display_name = "Charca"
 satisfies = &"thirst"
 capacity = 150.0
 initial_amount = 150.0

@@ -24,6 +24,7 @@ const TOOL_HINTS := {
 }
 const UI_DIR := "res://assets/sprites/ui/"
 const ICON_SIZE := 12
+const HistoryPanel := preload("res://scenes/ui/history_panel.gd")
 const MIN_ZOOM := 1.0
 const MAX_ZOOM := 4.0
 const DRAG_THRESHOLD := 4.0
@@ -46,6 +47,8 @@ var _theme: Theme
 var follow_selected := true
 var _speed_icons: Texture2D
 var _tool_icons: Texture2D
+var _hud_icons: Texture2D
+var _history: PanelContainer
 
 
 func _ready() -> void:
@@ -97,6 +100,7 @@ func _build_theme() -> void:
 		_theme.set_stylebox("normal", "Label", pb)
 	_speed_icons = _load_ui("speed_icons.png")
 	_tool_icons = _load_ui("tool_icons.png")
+	_hud_icons = _load_ui("hud_icons.png")
 
 
 static func _load_ui(file: String) -> Texture2D:
@@ -115,6 +119,8 @@ static func _icon(atlas: Texture2D, index: int) -> Texture2D:
 
 func _build_ui() -> void:
 	_build_theme()
+	if _theme.has_stylebox("normal", "Label"):
+		_theme.set_stylebox("panel", "PanelContainer", _theme.get_stylebox("normal", "Label"))
 	for label in [_label, $HUD/CrowLabel]:
 		if _theme.has_stylebox("normal", "Label"):
 			label.add_theme_stylebox_override("normal", _theme.get_stylebox("normal", "Label"))
@@ -151,12 +157,42 @@ func _build_ui() -> void:
 		tool_box.add_child(b)
 		_tool_buttons[t] = b
 
+	# Botón de historial debajo de las herramientas.
+	var hist_btn := _make_button("Historia", null, _icon(_hud_icons, 1))
+	hist_btn.toggle_mode = false
+	hist_btn.tooltip_text = "Historia del cuervo (H)"
+	hist_btn.pressed.connect(toggle_history)
+	tool_box.add_child(HSeparator.new())
+	tool_box.add_child(hist_btn)
+
+	_history = HistoryPanel.new()
+	_history.theme = _theme
+	_history.view = _view
+	_history.position = Vector2(4, 52)
+	_history.size = Vector2(300, 250)
+	_history.hide()
+	_history.set_close_icon(_icon(_hud_icons, 3))
+	_hud.add_child(_history)
+
 	_hint = Label.new()
 	_hint.add_theme_font_size_override("font_size", 9)
 	_hint.add_theme_color_override("font_outline_color", Color.BLACK)
 	_hint.add_theme_constant_override("outline_size", 4)
 	_hint.position = Vector2(4, 40)
 	_hud.add_child(_hint)
+
+
+func toggle_history() -> void:
+	if _history.visible:
+		_history.hide()
+		return
+	var crow: CrowState = _view.selected_crow
+	if crow == null:
+		var living: Array[CrowState] = _view.ecosystem.living_crows()
+		crow = living[0] if not living.is_empty() else (_view.ecosystem.crows[0] if not _view.ecosystem.crows.is_empty() else null)
+		_view.selected_crow = crow
+	if crow != null:
+		_history.show_for(crow)
 
 
 func _make_button(text: String, group: ButtonGroup, icon: Texture2D = null) -> Button:
@@ -218,6 +254,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_set_speed(event.keycode - KEY_1)
 		elif event.keycode == KEY_ESCAPE:
 			_set_tool(Tool.INSPECT)
+		elif event.keycode == KEY_H:
+			toggle_history()
 		return
 	if event is InputEventMouseButton:
 		_on_mouse_button(event)
@@ -288,6 +326,8 @@ func _apply_tool(pos: Vector2) -> void:
 			_view.select_at(pos)
 			if _view.selected_crow != null:
 				follow_selected = true
+				if _history.visible:
+					_history.show_for(_view.selected_crow)
 		Tool.BUSH:
 			_view.place_source(_view.setup.food_def, pos)
 		Tool.WATER:
@@ -344,10 +384,11 @@ func _clamp_camera() -> void:
 
 
 func _on_ticked(tick: int) -> void:
-	_label.text = "%s\nTick %d · %s · semilla %d" % [
+	if _history != null:
+		_history.refresh()
+	_label.text = "%s\n%s · semilla %d" % [
 		SimTime.format(tick),
-		tick,
-		"PAUSA" if Simulation.clock.paused else "x%s" % Simulation.clock.time_scale,
+		"En pausa" if Simulation.clock.paused else "Velocidad x%d" % int(Simulation.clock.time_scale),
 		Simulation.random.world_seed,
 	]
 	_label.size = Vector2.ZERO  # el panel se ajusta al texto

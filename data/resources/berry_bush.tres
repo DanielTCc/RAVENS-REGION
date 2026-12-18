@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_res")
 id = &"berry_bush"
+display_name = "Arbusto de bayas"
 satisfies = &"hunger"
 capacity = 60.0
 initial_amount = 60.0
