@@ -13,3 +13,5 @@ extends Resource
 @export var depleted_cooldown_ticks: int = 200
 ## Cuánto vale una unidad del recurso al consumirla, en puntos de necesidad.
 @export var nutrition_per_unit: float = 1.0
+## Terrenos (ids de TerrainDef) donde puede aparecer al generar el mundo.
+@export var spawn_terrains: Array[StringName] = []

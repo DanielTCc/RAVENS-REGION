@@ -13,14 +13,25 @@ const ACTION_LABELS := {
 const FOOD_COLOR := Color("4f8a3c")
 const WATER_COLOR := Color("3b6fb6")
 const EMPTY_COLOR := Color("6b5b4b")
+const TerrainLayer := preload("res://scenes/world/terrain_layer.gd")
+## Tinte del terreno por estación (primavera, verano, otoño, invierno).
+const SEASON_TINTS := [Color(1, 1, 1), Color(1.05, 1.0, 0.85), Color(1.1, 0.88, 0.7), Color(0.85, 0.92, 1.1)]
+const NIGHT_COLOR := Color(0.32, 0.36, 0.55)
 
 @export var setup: EcosystemSetup = preload("res://data/worlds/prototype.tres")
 @export var status_label: Label
 
 var ecosystem: EcosystemState
+var _terrain: Node2D
+var _daylight: CanvasModulate
 
 
 func _ready() -> void:
+	_terrain = TerrainLayer.new()
+	_terrain.show_behind_parent = true
+	add_child(_terrain)
+	_daylight = CanvasModulate.new()
+	add_child(_daylight)
 	Simulation.world_started.connect(func(_seed): _rebuild())
 	Simulation.ticked.connect(_on_ticked)
 	_rebuild()
@@ -29,6 +40,7 @@ func _ready() -> void:
 func _rebuild() -> void:
 	ecosystem = setup.build(Simulation.rng("world_layout"))
 	ecosystem.event_logged.connect(_on_event)
+	_terrain.grid = ecosystem.grid
 	_refresh()
 
 
@@ -45,6 +57,9 @@ func _on_event(event: Dictionary) -> void:
 
 func _refresh() -> void:
 	queue_redraw()
+	var tick := Simulation.get_tick()
+	_terrain.modulate = SEASON_TINTS[SimTime.season(tick)]
+	_daylight.color = Color.WHITE.lerp(NIGHT_COLOR, _darkness(tick))
 	if status_label == null:
 		return
 	var lines: PackedStringArray = []
@@ -60,9 +75,26 @@ func _refresh() -> void:
 	status_label.text = "\n".join(lines)
 
 
+## 0 = pleno día, 1 = noche cerrada, con amanecer (5-7 h) y atardecer (19-21 h).
+static func _darkness(tick: int) -> float:
+	var h := SimTime.day_fraction(tick) * 24.0
+	if h < 5.0 or h >= 21.0:
+		return 1.0
+	if h < 7.0:
+		return 1.0 - (h - 5.0) / 2.0
+	if h >= 19.0:
+		return (h - 19.0) / 2.0
+	return 0.0
+
+
 func _draw() -> void:
 	if ecosystem == null:
 		return
+	for crow in ecosystem.crows:
+		if crow.alive and not crow.path.is_empty():
+			var pts := PackedVector2Array([crow.position])
+			pts.append_array(crow.path)
+			draw_polyline(pts, Color(1, 1, 1, 0.35), 1.0)
 	for source in ecosystem.sources:
 		var fill: float = source.amount / source.def.capacity
 		var base := FOOD_COLOR if source.def.satisfies == &"hunger" else WATER_COLOR

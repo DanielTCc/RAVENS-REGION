@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="WorldGenDef" format=3]
+
+[ext_resource type="Script" path="res://src/world/world_gen_def.gd" id="1_qv8r0"]
+[ext_resource type="Script" path="res://src/world/terrain_def.gd" id="2_0pirq"]
+[ext_resource type="Resource" path="res://data/terrains/grass.tres" id="3_mwgva"]
+[ext_resource type="Resource" path="res://data/terrains/forest_floor.tres" id="4_8iewg"]
+[ext_resource type="Resource" path="res://data/terrains/dirt.tres" id="5_j3eqd"]
+[ext_resource type="Resource" path="res://data/terrains/sand.tres" id="6_23ibt"]
+[ext_resource type="Resource" path="res://data/terrains/shallow_water.tres" id="7_lx2q4"]
+[ext_resource type="Resource" path="res://data/terrains/deep_water.tres" id="8_dthk8"]
+[ext_resource type="Resource" path="res://data/terrains/rock.tres" id="9_sdiil"]
+
+[resource]
+script = ExtResource("1_qv8r0")
+terrains = Array[ExtResource("2_0pirq")]([ExtResource("3_mwgva"), ExtResource("4_8iewg"), ExtResource("5_j3eqd"), ExtResource("6_23ibt"), ExtResource("7_lx2q4"), ExtResource("8_dthk8"), ExtResource("9_sdiil")])

@@ -1,0 +1,15 @@
+class_name TerrainDef
+extends Resource
+## Definición (datos) de un tipo de terreno de la cuadrícula lógica.
+
+@export var id: StringName = &""
+@export var display_name: String = ""
+## Si es false, ningún organismo puede ocupar ni atravesar la celda (acantilado, roca).
+@export var passable: bool = true
+## Costo relativo de atravesar la celda (1 = normal). Lo usa la navegación y
+## divide la velocidad de movimiento.
+@export_range(0.1, 20.0, 0.1) var move_cost: float = 1.0
+## Fila del atlas assets/tilesets/terrain.png (4 variantes por fila).
+@export var atlas_row: int = 0
+## Color de respaldo cuando no hay tileset.
+@export var color: Color = Color.MAGENTA

@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="TerrainDef" format=3]
+
+[ext_resource type="Script" path="res://src/world/terrain_def.gd" id="1_3o568"]
+
+[resource]
+script = ExtResource("1_3o568")
+id = &"dirt"
+display_name = "Tierra"
+atlas_row = 2
+color = Color(0.5411765, 0.41960785, 0.2784314, 1)

@@ -1,16 +1,15 @@
-[gd_resource type="Resource" script_class="EcosystemSetup" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="EcosystemSetup" format=3]
 
 [ext_resource type="Script" path="res://src/world/ecosystem_setup.gd" id="1_setup"]
 [ext_resource type="Resource" path="res://data/organisms/crow.tres" id="2_crow"]
 [ext_resource type="Resource" path="res://data/resources/berry_bush.tres" id="3_bush"]
 [ext_resource type="Resource" path="res://data/resources/water_pond.tres" id="4_pond"]
+[ext_resource type="Resource" path="res://data/worlds/prototype_gen.tres" id="5_gecqq"]
 
 [resource]
 script = ExtResource("1_setup")
 crow_def = ExtResource("2_crow")
-crow_count = 1
 food_def = ExtResource("3_bush")
-food_count = 3
 water_def = ExtResource("4_pond")
-water_count = 2
-area = Rect2(16, 48, 608, 296)
+area = Rect2(0, 0, 640, 352)
+world_gen = ExtResource("5_gecqq")
