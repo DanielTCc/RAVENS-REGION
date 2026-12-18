@@ -22,6 +22,8 @@ const TOOL_HINTS := {
 	Tool.ERASE: "Tocá una fuente para quitarla.",
 	Tool.CROW: "Tocá una celda transitable para soltar un cuervo nuevo.",
 }
+const UI_DIR := "res://assets/sprites/ui/"
+const ICON_SIZE := 12
 const MIN_ZOOM := 1.0
 const MAX_ZOOM := 4.0
 const DRAG_THRESHOLD := 4.0
@@ -39,6 +41,9 @@ var _speed_index := 1
 var _press_pos := Vector2.INF
 var _dragging := false
 var _touches := {}  # índice -> posición en pantalla (para pellizcar)
+var _theme: Theme
+var _speed_icons: Texture2D
+var _tool_icons: Texture2D
 
 
 func _ready() -> void:
@@ -55,19 +60,74 @@ func _ready() -> void:
 
 # --- Interfaz --------------------------------------------------------------
 
+## Tema con los fondos de assets/sprites/ui/ (si existen). Botón: 3 estados
+## de 16x16 en 9-slice de 4 px; presionado corre el contenido 1 px.
+func _build_theme() -> void:
+	_theme = Theme.new()
+	_theme.default_font_size = 10
+	var button_tex := _load_ui("button.png")
+	if button_tex != null:
+		var states := {"normal": 0, "hover": 1, "pressed": 2, "hover_pressed": 2, "focus": -1}
+		for state in states:
+			if states[state] < 0:
+				_theme.set_stylebox(state, "Button", StyleBoxEmpty.new())
+				continue
+			var sb := StyleBoxTexture.new()
+			sb.texture = button_tex
+			sb.region_rect = Rect2(states[state] * 16, 0, 16, 16)
+			sb.set_texture_margin_all(4)
+			sb.set_content_margin_all(3)
+			if states[state] == 2:
+				sb.content_margin_left = 4
+				sb.content_margin_top = 4
+				sb.content_margin_right = 2
+				sb.content_margin_bottom = 2
+			_theme.set_stylebox(state, "Button", sb)
+	var panel_tex := _load_ui("panel.png")
+	if panel_tex != null:
+		var pb := StyleBoxTexture.new()
+		pb.texture = panel_tex
+		pb.set_texture_margin_all(4)
+		pb.content_margin_left = 5
+		pb.content_margin_right = 5
+		pb.content_margin_top = 3
+		pb.content_margin_bottom = 3
+		_theme.set_stylebox("normal", "Label", pb)
+	_speed_icons = _load_ui("speed_icons.png")
+	_tool_icons = _load_ui("tool_icons.png")
+
+
+static func _load_ui(file: String) -> Texture2D:
+	var path := UI_DIR + file
+	return load(path) if ResourceLoader.exists(path) else null
+
+
+static func _icon(atlas: Texture2D, index: int) -> Texture2D:
+	if atlas == null:
+		return null
+	var t := AtlasTexture.new()
+	t.atlas = atlas
+	t.region = Rect2(index * ICON_SIZE, 0, ICON_SIZE, ICON_SIZE)
+	return t
+
+
 func _build_ui() -> void:
+	_build_theme()
+	for label in [_label, $HUD/CrowLabel]:
+		if _theme.has_stylebox("normal", "Label"):
+			label.add_theme_stylebox_override("normal", _theme.get_stylebox("normal", "Label"))
 	var speed_box := HBoxContainer.new()
 	speed_box.add_theme_constant_override("separation", 1)
 	speed_box.anchor_left = 1.0
 	speed_box.anchor_right = 1.0
-	speed_box.offset_left = -170
+	speed_box.offset_left = -140
 	speed_box.offset_right = -4
 	speed_box.offset_top = 2
 	speed_box.alignment = BoxContainer.ALIGNMENT_END
 	_hud.add_child(speed_box)
 	var speed_group := ButtonGroup.new()
 	for i in SPEEDS.size():
-		var b := _make_button(SPEED_LABELS[i], speed_group)
+		var b := _make_button(SPEED_LABELS[i], speed_group, _icon(_speed_icons, i))
 		b.tooltip_text = "Pausa (Espacio)" if i == 0 else "Velocidad %s (tecla %d)" % [SPEED_LABELS[i], i + 1]
 		b.pressed.connect(_set_speed.bind(i))
 		speed_box.add_child(b)
@@ -77,13 +137,14 @@ func _build_ui() -> void:
 	tool_box.add_theme_constant_override("separation", 1)
 	tool_box.anchor_left = 1.0
 	tool_box.anchor_right = 1.0
-	tool_box.offset_left = -56
+	tool_box.offset_left = -26 if _tool_icons != null else -56
 	tool_box.offset_right = -4
 	tool_box.offset_top = 24
 	_hud.add_child(tool_box)
 	var tool_group := ButtonGroup.new()
 	for t in TOOL_LABELS:
-		var b := _make_button(TOOL_LABELS[t], tool_group)
+		var b := _make_button(TOOL_LABELS[t], tool_group, _icon(_tool_icons, t))
+		b.tooltip_text = TOOL_LABELS[t]
 		b.pressed.connect(_set_tool.bind(t))
 		tool_box.add_child(b)
 		_tool_buttons[t] = b
@@ -92,17 +153,22 @@ func _build_ui() -> void:
 	_hint.add_theme_font_size_override("font_size", 9)
 	_hint.add_theme_color_override("font_outline_color", Color.BLACK)
 	_hint.add_theme_constant_override("outline_size", 4)
-	_hint.position = Vector2(4, 36)
+	_hint.position = Vector2(4, 40)
 	_hud.add_child(_hint)
 
 
-func _make_button(text: String, group: ButtonGroup) -> Button:
+func _make_button(text: String, group: ButtonGroup, icon: Texture2D = null) -> Button:
 	var b := Button.new()
-	b.text = text
+	b.theme = _theme
+	if icon != null:
+		b.icon = icon
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	else:
+		b.text = text
 	b.toggle_mode = true
 	b.button_group = group
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(26, 18)
+	b.custom_minimum_size = Vector2(20, 20) if icon != null else Vector2(26, 18)
 	b.add_theme_font_size_override("font_size", 10)
 	return b
 
@@ -264,3 +330,4 @@ func _on_ticked(tick: int) -> void:
 		"PAUSA" if Simulation.clock.paused else "x%s" % Simulation.clock.time_scale,
 		Simulation.random.world_seed,
 	]
+	_label.size = Vector2.ZERO  # el panel se ajusta al texto
