@@ -15,6 +15,8 @@ var seed: int = 0
 ## Cuadrícula lógica del mundo; null en mundos abstractos (tests sin terreno).
 var grid: WorldGrid
 var navigator: GridNavigator
+## Estaciones y clima; null = sin efectos (mundos de prueba).
+var climate: ClimateState
 var _next_id: int = 1
 
 
@@ -52,6 +54,25 @@ func random_points(from: Vector2, count: int, rng: RandomNumberGenerator) -> Arr
 	return out
 
 
+func set_climate(climate_def: ClimateDef) -> void:
+	climate = ClimateState.new(climate_def, seed) if climate_def != null else null
+
+
+## Multiplicadores de decaimiento de las necesidades por estación y clima.
+func decay_multipliers(need_ids: Array) -> Dictionary:
+	var out := {}
+	if climate == null:
+		return out
+	for id in need_ids:
+		out[id] = climate.decay_mult(id, current_tick)
+	return out
+
+
+## Multiplicador del radio de percepción por el clima (1 sin clima).
+func perception_multiplier() -> float:
+	return climate.perception_mult() if climate != null else 1.0
+
+
 ## Costo de movimiento del terreno en [param pos] (1 sin cuadrícula).
 func move_cost_at(pos: Vector2) -> float:
 	return grid.move_cost(grid.world_to_cell(pos)) if grid != null else 1.0
@@ -77,8 +98,12 @@ func add_source(def: ResourceDef, pos: Vector2) -> ResourceSource:
 ## Avanza un tick: primero regeneran los recursos, luego actúan los cuervos.
 func step(tick_index: int) -> void:
 	current_tick = tick_index
+	if climate != null:
+		for ev in climate.step(tick_index):
+			log_event(ev.type, ev.data)
 	for source in sources:
-		if source.tick():
+		var mult := climate.regen_mult(source.def.satisfies, tick_index) if climate != null else 1.0
+		if source.tick(mult):
 			log_event(&"resource_regenerated", {"source": source.id})
 	for crow in crows:
 		crow.tick(self, tick_index)
@@ -181,6 +206,7 @@ func to_dict() -> Dictionary:
 		"crows": crows.map(func(r): return r.to_dict()),
 		"sources": sources.map(func(s): return s.to_dict()),
 		"events": events.duplicate(true),
+		"climate": climate.to_dict() if climate != null else {},
 	}
 
 
@@ -198,6 +224,9 @@ static func from_dict(data: Dictionary, setup: EcosystemSetup) -> EcosystemState
 				int(grid_data.get("cell_size", 16)), setup.world_gen.terrains)
 		g.load_dict(grid_data)
 		eco.set_grid(g)
+	if setup.climate != null:
+		eco.set_climate(setup.climate)
+		eco.climate.load_dict(data.get("climate", {}))
 	for s in data.get("sources", []):
 		var def := setup.resource_def(StringName(s.get("def", "")))
 		if def == null:

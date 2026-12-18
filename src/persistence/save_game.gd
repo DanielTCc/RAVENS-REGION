@@ -11,7 +11,7 @@ extends RefCounted
 ## Cuando cambie el formato: subir [constant VERSION] y agregar el paso en migrate().
 
 const FORMAT := "ravens_region_save"
-const VERSION := 1
+const VERSION := 2
 const SLOT_COUNT := 3
 const DIR := "user://partidas"
 const DEFAULT_SETUP := "res://data/worlds/prototype.tres"
@@ -72,9 +72,10 @@ static func migrate(data: Dictionary) -> Dictionary:
 	var version := int(data.get("version", 1))
 	while version < VERSION:
 		match version:
-			# Ejemplo para el futuro:
-			# 1:
-			#     data.world["weather"] = {}
+			1:
+				# v2 agrega estaciones y clima: sin estado guardado, el clima
+				# arranca despejado y se sortea en el próximo tick.
+				data.world["climate"] = {}
 			_:
 				pass
 		version += 1

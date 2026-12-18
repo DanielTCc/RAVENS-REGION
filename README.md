@@ -124,8 +124,7 @@ El cuervo ya no conoce el mundo: cada tick sigue el ciclo
 - **Eventos**: `source_discovered`, `source_forgotten`, `found_empty_source`, `decision`,
   `resource_depleted`, `crow_died`.
 
-Balance actual: con la semilla de cada mundo de 1 a 20, 19 cuervos sobreviven 28 días; el otro muere
-por agotamiento el día 27.
+Balance: ver "Estaciones y clima".
 
 ## Guardar y cargar
 
@@ -143,6 +142,23 @@ por agotamiento el día 27.
   `SaveGame.VERSION` y agregar el paso en `migrate()`.
 - Un mundo cargado sigue **exactamente** igual que si no se hubiera guardado (lo verifica
   `tests/test_persistence.gd`): por eso también se guardan el camino en curso y la comida a medias.
+
+## Estaciones y clima
+
+`data/climate/climate.tres` (`ClimateDef`) define una `SeasonDef` por estación y los climas posibles
+(`WeatherDef`: despejado, nublado, lluvia, nieve, tormenta). `ClimateState` sortea el clima cada 6 h
+con su propio flujo aleatorio (según los pesos de la estación) y aplica:
+
+- **Regeneración** de comida y agua: más bayas en otoño, pocas en invierno y con nieve; las charcas
+  se secan en verano y se llenan con lluvia o tormenta.
+- **Necesidades**: más sed en verano, más gasto de energía con frío, nieve o tormenta.
+- **Visión**: lluvia y tormenta reducen el radio de percepción.
+- **Temperatura** para mostrar (media de la estación, ciclo diario y clima).
+
+Eventos: `season_changed`, `weather_changed`. El clima se guarda en las partidas (formato v2; las de v1
+se migran). La vista muestra lluvia, nieve u hojas, oscurece con nubes o tormenta y el HUD indica el
+clima y la temperatura. Balance: en 20 mundos, 17 cuervos sobreviven un año completo (28 días);
+las muertes son en invierno.
 
 ## Vista
 
@@ -163,6 +179,7 @@ godot --headless --path . -s res://tests/test_spatial_memory.gd
 godot --headless --path . -s res://tests/test_utility_ai.gd
 godot --headless --path . -s res://tests/test_interaction.gd
 godot --headless --path . -s res://tests/test_history.gd
+godot --headless --path . -s res://tests/test_climate.gd
 godot --headless --path . -s res://tests/test_persistence.gd
 ```
 

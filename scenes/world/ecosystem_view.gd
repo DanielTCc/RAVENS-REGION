@@ -35,6 +35,11 @@ const CROW_ROWS := {  # Action -> [fila, cuadros]
 }
 ## Arbusto: 3 cuadros de 16x16 (lleno, a medias, vacío).
 const BUSH_SHEET := "res://assets/sprites/resources/berry_bush.png"
+## Arbusto por estación: 4 filas (primavera..invierno) x 3 cuadros.
+const BUSH_SEASONS := "res://assets/sprites/resources/berry_bush_seasons.png"
+const WeatherLayer := preload("res://scenes/world/weather_layer.gd")
+## Oscurecimiento por clima (multiplica la luz del día).
+const WEATHER_LIGHT := {&"cloudy": Color(0.88, 0.88, 0.92), &"rain": Color(0.78, 0.8, 0.88), &"storm": Color(0.6, 0.62, 0.72), &"snow": Color(0.92, 0.94, 1.0)}
 const ANIM_MS_PER_FRAME := 160
 ## Marcadores de 16x16: selección, celda válida, celda inválida, recuerdo.
 const MARKERS := "res://assets/sprites/ui/markers.png"
@@ -50,6 +55,8 @@ var _terrain: Node2D
 var _daylight: CanvasModulate
 var _crow_tex: Texture2D
 var _bush_tex: Texture2D
+var _bush_seasons: Texture2D
+var _weather_layer: Node2D
 var _markers: Texture2D
 var _facing := {}  # crow id -> 1 (derecha) / -1 (izquierda)
 var _last_pos := {}
@@ -67,6 +74,12 @@ var preview_ok := false
 func _ready() -> void:
 	_crow_tex = _load_optional(CROW_SHEET)
 	_bush_tex = _load_optional(BUSH_SHEET)
+	_bush_seasons = _load_optional(BUSH_SEASONS)
+	var fx := CanvasLayer.new()
+	fx.layer = 0
+	add_child(fx)
+	_weather_layer = WeatherLayer.new()
+	fx.add_child(_weather_layer)
 	_markers = _load_optional(MARKERS)
 	_terrain = TerrainLayer.new()
 	_terrain.show_behind_parent = true
@@ -177,7 +190,12 @@ func _refresh() -> void:
 	queue_redraw()
 	var tick := Simulation.get_tick()
 	_terrain.modulate = SEASON_TINTS[SimTime.season(tick)]
-	_daylight.color = Color.WHITE.lerp(NIGHT_COLOR, _darkness(tick))
+	var light := Color.WHITE.lerp(NIGHT_COLOR, _darkness(tick))
+	if ecosystem.climate != null:
+		light *= WEATHER_LIGHT.get(ecosystem.climate.weather, Color.WHITE)
+		_weather_layer.weather = ecosystem.climate.weather
+	_weather_layer.season = SimTime.season(tick)
+	_daylight.color = light
 	for crow in ecosystem.crows:
 		var prev: Vector2 = _last_pos.get(crow.id, crow.position)
 		if absf(crow.position.x - prev.x) > 0.01:
@@ -274,10 +292,12 @@ func _draw_selection(center: Vector2) -> void:
 func _draw_source(source: ResourceSource) -> void:
 	var fill: float = source.amount / source.def.capacity
 	var is_food: bool = source.def.satisfies == &"hunger"
-	if is_food and _bush_tex != null:
+	if is_food and (_bush_tex != null or _bush_seasons != null):
 		var frame := 2 if source.is_empty() else (0 if fill > 0.5 else 1)
-		draw_texture_rect_region(_bush_tex, Rect2(source.position - Vector2(8, 8), Vector2(16, 16)),
-				Rect2(frame * 16, 0, 16, 16))
+		var tex := _bush_seasons if _bush_seasons != null else _bush_tex
+		var row := SimTime.season(ecosystem.current_tick) if _bush_seasons != null else 0
+		draw_texture_rect_region(tex, Rect2(source.position - Vector2(8, 8), Vector2(16, 16)),
+				Rect2(frame * 16, row * 16, 16, 16))
 		return
 	var base := FOOD_COLOR if is_food else WATER_COLOR
 	var color := EMPTY_COLOR if source.is_empty() else base
