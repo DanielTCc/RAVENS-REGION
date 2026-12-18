@@ -105,8 +105,16 @@ func perceive(world, tick_index: int) -> void:
 
 # --- Decisión --------------------------------------------------------------
 
-## Elige la intención. Regla mínima: atender la necesidad urgente más baja.
+## Elige la intención con el decisor por utilidad de la especie. Sin
+## decisor, regla mínima: atender la necesidad urgente más baja.
 func _decide(world, tick_index: int) -> void:
+	if def.brain != null:
+		var choice := UtilityBrain.choose(def.brain, CrowContext.new(self, world, tick_index), intent, rng)
+		last_scores = choice.scores
+		var chosen: ActionDef = choice.action
+		if chosen != null and chosen.id != intent:
+			_start_intent(world, chosen.id, chosen.behavior, chosen.param, tick_index, choice.score)
+		return
 	var urgent := needs.most_urgent()
 	if intent != &"":
 		# Solo interrumpe si otra necesidad está mucho peor que la actual.
@@ -161,7 +169,11 @@ func _run_behavior(world, tick_index: int) -> Status:
 		BEHAVIOR_REST:
 			action = Action.RESTING
 			needs.change(def.rest_need, def.rest_recovery_per_tick)
-			return Status.DONE if needs.is_satisfied(def.rest_need) else Status.RUNNING
+			# Con decisor, descansar sigue hasta que otra acción gane;
+			# sin decisor, hasta quedar satisfecho.
+			if def.brain == null and needs.is_satisfied(def.rest_need):
+				return Status.DONE
+			return Status.RUNNING
 		BEHAVIOR_EXPLORE:
 			return _explore(world, tick_index)
 		_:
@@ -316,8 +328,9 @@ func to_dict() -> Dictionary:
 		"age_ticks": age_ticks,
 		"needs": needs.to_dict(),
 		"memory": memory.to_dict(),
-		"rng_seed": rng.seed,
-		"rng_state": rng.state,
+		# Como texto: JSON guarda números como float y perdería precisión.
+		"rng_seed": str(rng.seed),
+		"rng_state": str(rng.state),
 	}
 
 
@@ -341,6 +354,6 @@ func load_dict(data: Dictionary) -> void:
 	age_ticks = int(data.get("age_ticks", 0))
 	needs.load_dict(data.get("needs", {}))
 	memory.load_dict(data.get("memory", {}))
-	rng.seed = int(data.get("rng_seed", rng.seed))
-	rng.state = int(data.get("rng_state", rng.state))
+	rng.seed = String(str(data.get("rng_seed", rng.seed))).to_int()
+	rng.state = String(str(data.get("rng_state", rng.state))).to_int()
 	clear_path()

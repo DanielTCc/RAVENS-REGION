@@ -8,11 +8,19 @@ extends Resource
 @export var food_count: int = 3
 @export var water_def: ResourceDef
 @export var water_count: int = 2
+## Si es true, en vez de [member water_count] fuentes al azar se pone una
+## fuente de agua en cada cuerpo de agua (lago, charca) del mapa con al menos
+## [member min_water_body_cells] celdas.
+@export var water_per_body: bool = false
+@export var min_water_body_cells: int = 2
 ## Área rectangular en unidades de mundo donde se reparten fuentes y cuervos
 ## cuando no hay [member world_gen].
 @export var area: Rect2 = Rect2(16, 48, 608, 296)
 ## Generador de la cuadrícula del mundo. Si es null no hay terreno ni navegación.
 @export var world_gen: WorldGenDef
+## Radio (unidades) del territorio que cada cuervo ya conoce al nacer: recuerda
+## las fuentes que hay en él. 0 = nace sin saber nada.
+@export var initial_knowledge_radius: float = 0.0
 ## Terrenos donde pueden aparecer los cuervos.
 @export var crow_spawn_terrains: Array[StringName] = [&"grass", &"dirt", &"forest_floor"]
 
@@ -26,10 +34,21 @@ func build(rng: RandomNumberGenerator) -> EcosystemState:
 	var used := {}
 	for i in food_count:
 		eco.add_source(food_def, _spawn_point(eco, rng, food_def.spawn_terrains, used))
-	for i in water_count:
-		eco.add_source(water_def, _spawn_point(eco, rng, water_def.spawn_terrains, used))
+	if water_per_body and eco.grid != null:
+		for body in eco.grid.terrain_bodies(water_def.spawn_terrains):
+			if body.size() >= min_water_body_cells:
+				var cell: Vector2i = body[rng.randi_range(0, body.size() - 1)]
+				used[cell] = true
+				eco.add_source(water_def, eco.grid.cell_to_world(cell))
+	else:
+		for i in water_count:
+			eco.add_source(water_def, _spawn_point(eco, rng, water_def.spawn_terrains, used))
 	for i in crow_count:
-		eco.add_crow(crow_def, _spawn_point(eco, rng, crow_spawn_terrains, used))
+		var crow := eco.add_crow(crow_def, _spawn_point(eco, rng, crow_spawn_terrains, used))
+		if initial_knowledge_radius > 0.0:
+			var known := Perception.scan(eco, crow.position, initial_knowledge_radius, 0)
+			crow.memory.update_from_perception(known, crow.position, initial_knowledge_radius, 0)
+			crow.memory.mark_seen_area(crow.position, initial_knowledge_radius, eco.cell_size(), 0)
 	return eco
 
 

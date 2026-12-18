@@ -13,14 +13,20 @@ status_label = NodePath("../HUD/CrowLabel")
 
 [node name="TimeLabel" type="Label" parent="HUD"]
 offset_left = 8.0
-offset_top = 8.0
+offset_top = 4.0
 offset_right = 400.0
-offset_bottom = 48.0
+offset_bottom = 40.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 10
 text = "..."
 
 [node name="CrowLabel" type="Label" parent="HUD"]
 offset_left = 8.0
-offset_top = 320.0
+offset_top = 318.0
 offset_right = 632.0
-offset_bottom = 352.0
+offset_bottom = 356.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 10
 text = "..."

@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://src/organisms/need_def.gd" id="2_need"]
 [ext_resource type="Script" path="res://src/organisms/perception/perception_def.gd" id="3_perception"]
 [ext_resource type="Script" path="res://src/organisms/memory/memory_def.gd" id="4_memory"]
+[ext_resource type="Resource" path="res://data/ai/crow_brain.tres" id="5_brain"]
 
 [sub_resource type="Resource" id="need_hunger"]
 script = ExtResource("2_need")
@@ -56,9 +57,12 @@ species_id = &"crow"
 needs = Array[ExtResource("2_need")]([SubResource("need_hunger"), SubResource("need_thirst"), SubResource("need_energy")])
 perception = SubResource("perception")
 memory = SubResource("memory")
+brain = ExtResource("5_brain")
 rest_need = &"energy"
 rest_recovery_per_tick = 0.6
 move_speed = 2.0
 move_energy_cost_per_tick = 0.05
 intake_per_tick = 2.0
+consume_commitment = 0.6
+forecast_hours = 3.0
 reach_distance = 4.0
