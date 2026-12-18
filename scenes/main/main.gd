@@ -25,7 +25,6 @@ const TOOL_HINTS := {
 const PauseMenu := preload("res://scenes/ui/pause_menu.gd")
 const TITLE_SCENE := "res://scenes/menu/title_screen.tscn"
 const HistoryPanel := preload("res://scenes/ui/history_panel.gd")
-const MIN_ZOOM := 1.0
 const MAX_ZOOM := 4.0
 const DRAG_THRESHOLD := 4.0
 
@@ -62,14 +61,25 @@ var _history: PanelContainer
 var _pause_menu: Control
 var _follow_btn: Button
 var _speed_before_menu := 1
+var _top_box: HBoxContainer
+var _speed_box: HBoxContainer
+var _tool_box: BoxContainer
+## Franjas de pantalla tapadas por la interfaz (arriba, abajo): el mapa se
+## encuadra en el espacio libre entre ellas.
+var _insets := Vector2.ZERO
+var _min_zoom := 1.0
+var _max_zoom := MAX_ZOOM
+var _last_label_h := -1.0
 
 
 func _ready() -> void:
 	add_child(_camera)
 	_camera.make_current()
-	_reset_camera()
 	Simulation.world_started.connect(func(_s): _reset_camera())
 	_build_ui()
+	_reset_camera()
+	get_viewport().size_changed.connect(_layout)
+	_view.status_updated.connect(_place_status)
 	Settings.changed.connect(_apply_settings)
 	_apply_settings()
 	follow_selected = Settings.camera_follow
@@ -99,62 +109,58 @@ func _build_ui() -> void:
 	for label in [_label, $HUD/CrowLabel]:
 		label.add_theme_stylebox_override("normal", _theme.get_stylebox("normal", "Label"))
 	_build_climate_icons()
-	var speed_box := HBoxContainer.new()
-	speed_box.add_theme_constant_override("separation", 1)
-	speed_box.anchor_left = 1.0
-	speed_box.anchor_right = 1.0
-	speed_box.offset_left = -190
-	speed_box.offset_right = -4
-	speed_box.offset_top = 2
-	speed_box.alignment = BoxContainer.ALIGNMENT_END
-	_hud.add_child(speed_box)
+	var crow_label: Label = $HUD/CrowLabel
+	for label: Label in [_label, crow_label]:
+		label.add_theme_font_size_override("font_size", 10)
+
+	_top_box = HBoxContainer.new()
+	_top_box.add_theme_constant_override("separation", 1)
+	_hud.add_child(_top_box)
 	var menu_btn := _make_button("Menú", null, UiTheme.hud_icon(UiTheme.HudIcon.MENU))
 	menu_btn.toggle_mode = false
 	menu_btn.tooltip_text = "Menú (Esc)"
 	menu_btn.pressed.connect(open_pause_menu)
-	speed_box.add_child(menu_btn)
+	_top_box.add_child(menu_btn)
 	_follow_btn = _make_button("Seguir", null, UiTheme.hud_icon(UiTheme.HudIcon.FOLLOW))
 	_follow_btn.tooltip_text = "La cámara sigue al cuervo seleccionado (F)"
 	_follow_btn.toggled.connect(func(on): follow_selected = on)
-	speed_box.add_child(_follow_btn)
-	speed_box.add_child(VSeparator.new())
+	_top_box.add_child(_follow_btn)
+
+	_speed_box = HBoxContainer.new()
+	_speed_box.add_theme_constant_override("separation", 1)
+	_hud.add_child(_speed_box)
 	var speed_group := ButtonGroup.new()
 	for i in SPEEDS.size():
 		var b := _make_button(SPEED_LABELS[i], speed_group, _icon(_speed_icons, i))
 		b.tooltip_text = "Pausa (Espacio)" if i == 0 else "Velocidad %s (tecla %d)" % [SPEED_LABELS[i], i + 1]
 		b.pressed.connect(_set_speed.bind(i))
-		speed_box.add_child(b)
+		_speed_box.add_child(b)
 		_speed_buttons.append(b)
 
-	var tool_box := VBoxContainer.new()
-	tool_box.add_theme_constant_override("separation", 1)
-	tool_box.anchor_left = 1.0
-	tool_box.anchor_right = 1.0
-	tool_box.offset_left = -26 if _tool_icons != null else -56
-	tool_box.offset_right = -4
-	tool_box.offset_top = 24
-	_hud.add_child(tool_box)
+	_tool_box = BoxContainer.new()
+	_tool_box.add_theme_constant_override("separation", 1)
+	_hud.add_child(_tool_box)
 	var tool_group := ButtonGroup.new()
 	for t in TOOL_LABELS:
 		var b := _make_button(TOOL_LABELS[t], tool_group, _icon(_tool_icons, t))
 		b.tooltip_text = TOOL_LABELS[t]
 		b.pressed.connect(_set_tool.bind(t))
-		tool_box.add_child(b)
+		_tool_box.add_child(b)
 		_tool_buttons[t] = b
 
-	# Botón de historial debajo de las herramientas.
+	# Botón de historial después de las herramientas, con un espacio.
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(4, 4)
+	_tool_box.add_child(gap)
 	var hist_btn := _make_button("Historia", null, _icon(_hud_icons, 1))
 	hist_btn.toggle_mode = false
 	hist_btn.tooltip_text = "Historia del cuervo (H)"
 	hist_btn.pressed.connect(toggle_history)
-	tool_box.add_child(HSeparator.new())
-	tool_box.add_child(hist_btn)
+	_tool_box.add_child(hist_btn)
 
 	_history = HistoryPanel.new()
 	_history.theme = _theme
 	_history.view = _view
-	_history.position = Vector2(4, 52)
-	_history.size = Vector2(300, 250)
 	_history.hide()
 	_history.set_close_icon(_icon(_hud_icons, 3))
 	_hud.add_child(_history)
@@ -173,15 +179,52 @@ func _build_ui() -> void:
 	_hint.add_theme_font_size_override("font_size", 9)
 	_hint.add_theme_color_override("font_outline_color", Color.BLACK)
 	_hint.add_theme_constant_override("outline_size", 4)
-	_hint.position = Vector2(4, 40)
 	_hud.add_child(_hint)
 	_hud.add_child(_pause_menu)  # encima de todo
+	_layout()
+
+
+# --- Diseño adaptable --------------------------------------------------------
+
+## Acomoda la interfaz al tamaño de la pantalla: los controles flotan sobre el
+## mapa, pegados a los bordes.
+func _layout() -> void:
+	if _tool_box == null:
+		return
+	var vs := get_viewport_rect().size
+	var bs := 20.0
+	_label.size = Vector2.ZERO
+	_label.position = Vector2(4, 2)
+	var label_h := _label.get_combined_minimum_size().y
+	_last_label_h = label_h
+	_top_box.reset_size()
+	_top_box.position = Vector2(vs.x - 4 - _top_box.size.x, 2)
+	_speed_box.reset_size()
+	_speed_box.position = Vector2(_top_box.position.x - 6 - _speed_box.size.x, 2)
+	_tool_box.vertical = true
+	_tool_box.reset_size()
+	_tool_box.position = Vector2(vs.x - 4 - _tool_box.size.x, 2 + bs + 4)
+	_hint.visible = Settings.show_hints
+	_hint.position = Vector2(4, label_h + 2)
+	var hist_top := label_h + 14
+	_history.position = Vector2(4, hist_top)
+	_history.size = Vector2(minf(320, _tool_box.position.x - 12), vs.y - hist_top - 44)
+	_place_status()
+	_update_zoom_limits()
+	_clamp_camera()
+
+
+## Coloca el estado del cuervo (su alto cambia con el texto).
+func _place_status() -> void:
+	var crow_label: Label = $HUD/CrowLabel
+	crow_label.size = Vector2.ZERO
+	crow_label.position = Vector2(4, get_viewport_rect().size.y - crow_label.get_combined_minimum_size().y - 2)
 
 
 func _apply_settings() -> void:
 	_view.debug_overlay = Settings.show_debug
 	if _hint != null:
-		_hint.visible = Settings.show_hints
+		_layout()
 
 
 func open_pause_menu() -> void:
@@ -284,9 +327,9 @@ func _process(delta: float) -> void:
 ## cámara deja de seguirlo; volver a tocar un cuervo lo retoma.
 func _follow_crow(delta: float) -> void:
 	var crow: CrowState = _view.selected_crow
-	if not follow_selected or crow == null or _camera.zoom.x <= MIN_ZOOM + 0.001:
+	if not follow_selected or crow == null or _camera.zoom.x <= _min_zoom + 0.001:
 		return
-	var target: Vector2 = _view.draw_position(crow)
+	var target: Vector2 = _view.draw_position(crow) + _focus_delta()
 	_camera.position = _camera.position.lerp(target, minf(1.0, delta * 6.0))
 	_clamp_camera()
 
@@ -416,7 +459,7 @@ func _to_world(screen_pos: Vector2) -> Vector2:
 
 func _zoom_at(screen_pos: Vector2, factor: float) -> void:
 	var before := _to_world(screen_pos)
-	var z := clampf(_camera.zoom.x * factor, MIN_ZOOM, MAX_ZOOM)
+	var z := clampf(_camera.zoom.x * factor, _min_zoom, _max_zoom)
 	_camera.zoom = Vector2(z, z)
 	_camera.force_update_scroll()
 	_camera.position += before - _to_world(screen_pos)
@@ -424,18 +467,48 @@ func _zoom_at(screen_pos: Vector2, factor: float) -> void:
 
 
 func _reset_camera() -> void:
-	_camera.zoom = Vector2.ONE
-	_camera.position = _view.world_rect().get_center()
+	_update_zoom_limits()
+	_camera.zoom = Vector2(_min_zoom, _min_zoom)
+	_camera.position = _view.world_rect().get_center() + _focus_delta()
 	_clamp_camera()
+
+
+## Parte de la pantalla donde se ve el mapa (sin las franjas de la interfaz).
+func _free_rect() -> Rect2:
+	var vs := get_viewport_rect().size
+	return Rect2(0, _insets.x, vs.x, maxf(1.0, vs.y - _insets.x - _insets.y))
+
+
+## Desde el centro de la pantalla hasta el centro del espacio libre, en
+## unidades del mundo: la cámara se corre eso para encuadrar el mapa.
+func _focus_delta() -> Vector2:
+	return (get_viewport_rect().size * 0.5 - _free_rect().get_center()) / _camera.zoom.x
+
+
+## El zoom mínimo hace que el mapa cubra todo el espacio libre (sin bordes
+## vacíos) en cualquier relación de aspecto.
+func _update_zoom_limits() -> void:
+	var rect: Rect2 = _view.world_rect()
+	var free := _free_rect().size
+	_min_zoom = maxf(free.x / rect.size.x, free.y / rect.size.y)
+	_max_zoom = maxf(MAX_ZOOM, _min_zoom * 2.5)
+	var z := clampf(_camera.zoom.x, _min_zoom, _max_zoom)
+	if not is_equal_approx(z, _camera.zoom.x):
+		var focus := _camera.position - _focus_delta()
+		_camera.zoom = Vector2(z, z)
+		_camera.position = focus + _focus_delta()
 
 
 func _clamp_camera() -> void:
 	var rect: Rect2 = _view.world_rect()
-	var half := get_viewport_rect().size * 0.5 / _camera.zoom
+	var delta := _focus_delta()
+	var focus := _camera.position - delta
+	var half := _free_rect().size * 0.5 / _camera.zoom
 	var lo := rect.position + half
 	var hi := rect.end - half
-	_camera.position.x = rect.get_center().x if lo.x > hi.x else clampf(_camera.position.x, lo.x, hi.x)
-	_camera.position.y = rect.get_center().y if lo.y > hi.y else clampf(_camera.position.y, lo.y, hi.y)
+	focus.x = rect.get_center().x if lo.x > hi.x else clampf(focus.x, lo.x, hi.x)
+	focus.y = rect.get_center().y if lo.y > hi.y else clampf(focus.y, lo.y, hi.y)
+	_camera.position = focus + delta
 	_camera.force_update_scroll()
 
 
@@ -455,11 +528,8 @@ func _on_ticked(tick: int) -> void:
 	]
 	_label.size = Vector2.ZERO  # el panel se ajusta al texto
 	_update_climate_icons(tick, eco)
-	if _hint != null:
-		var bottom := _label.position.y + _label.get_combined_minimum_size().y
-		_hint.position.y = bottom + 2
-		if _history != null:
-			_history.position.y = bottom + 14
+	if _hint != null and not is_equal_approx(_label.get_combined_minimum_size().y, _last_label_h):
+		_layout()
 
 
 func _build_climate_icons() -> void:

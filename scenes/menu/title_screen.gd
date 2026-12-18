@@ -10,6 +10,7 @@ var _seed_edit: LineEdit
 var _menu: VBoxContainer
 var _options: PanelContainer
 var _slots: PanelContainer
+var _bg: TextureRect
 
 
 func _ready() -> void:
@@ -20,48 +21,50 @@ func _ready() -> void:
 
 
 func _build() -> void:
-	var bg_tex := UiTheme.load_ui("title_background.png")
-	if bg_tex != null:
-		var bg := TextureRect.new()
-		bg.texture = bg_tex
-		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-		bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		add_child(bg)
-	else:
-		var bg := ColorRect.new()
-		bg.color = Color("1f2433")
-		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-		add_child(bg)
+	_bg = TextureRect.new()
+	_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	add_child(_bg)
+	_bg.texture = UiTheme.load_ui("title_background.png")
+	if _bg.texture == null:
+		_bg.hide()
 
+	# Todo va en una columna centrada: se acomoda sola en horizontal y en vertical.
+	var column := VBoxContainer.new()
+	column.set_anchors_preset(Control.PRESET_FULL_RECT)
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 6)
+	add_child(column)
 	var logo_tex := UiTheme.load_ui("title_logo.png")
 	if logo_tex != null:
 		var logo := TextureRect.new()
 		logo.texture = logo_tex
 		# Escala entera x2 para que tenga presencia sin perder el pixel art.
 		logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		logo.size = logo_tex.get_size() * 2.0
-		logo.position = Vector2((640 - logo.size.x) / 2.0, 60 - logo.size.y / 2.0)
-		add_child(logo)
+		logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		logo.custom_minimum_size = logo_tex.get_size() * 2.0
+		logo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		column.add_child(logo)
 	else:
 		var title := UiTheme.plain_label("Ravens Region", 28)
 		title.add_theme_color_override("font_outline_color", Color.BLACK)
 		title.add_theme_constant_override("outline_size", 6)
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		title.set_anchors_preset(Control.PRESET_TOP_WIDE)
-		title.offset_top = 48
-		add_child(title)
+		column.add_child(title)
 	var subtitle := UiTheme.plain_label("Simulación de un ecosistema", 11)
 	subtitle.add_theme_color_override("font_outline_color", Color.BLACK)
 	subtitle.add_theme_constant_override("outline_size", 4)
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subtitle.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	subtitle.offset_top = 112
-	add_child(subtitle)
+	column.add_child(subtitle)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 8)
+	column.add_child(gap)
 
 	_menu = VBoxContainer.new()
 	_menu.add_theme_constant_override("separation", 5)
-	_menu.position = Vector2(245, 150)
-	add_child(_menu)
+	_menu.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	column.add_child(_menu)
 	var latest := SaveGame.latest_slot()
 	if latest != -1:
 		var cont := UiTheme.menu_button("Continuar")
@@ -93,23 +96,23 @@ func _build() -> void:
 	_menu.add_child(quit)
 
 	var version := UiTheme.plain_label("Prototipo · Godot %d.%d" % [Engine.get_version_info().major, Engine.get_version_info().minor], 8)
-	version.position = Vector2(4, 346)
+	version.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 4)
 	add_child(version)
 
 	_options = OptionsMenu.new()
 	_options.hide()
-	_options.closed.connect(func(): _menu.show())
+	_options.closed.connect(func(): _menu.get_parent().show())
 	add_child(_options)
 
 	_slots = SaveSlotsMenu.new()
 	_slots.hide()
-	_slots.closed.connect(func(): _menu.show())
+	_slots.closed.connect(func(): _menu.get_parent().show())
 	_slots.slot_chosen.connect(_load_slot)
 	add_child(_slots)
 
 
 func _show_slots() -> void:
-	_menu.hide()
+	_menu.get_parent().hide()
 	_slots.open(SaveSlotsMenu.Mode.LOAD)
 
 
@@ -125,7 +128,7 @@ func _load_slot(slot: int) -> void:
 
 
 func _show_options() -> void:
-	_menu.hide()
+	_menu.get_parent().hide()
 	_options.open()
 
 

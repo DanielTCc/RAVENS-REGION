@@ -175,6 +175,11 @@ cuadros de 24x24, `sprites/resources/berry_bush.png`, `sprites/props/tree.png`);
 primitivas. Con `debug_overlay` muestra el radio de visión, el camino y los recuerdos (la opacidad es la
 fiabilidad). El HUD muestra la intención del cuervo y los puntajes de las mejores acciones.
 
+Escalado: estiramiento `canvas_items` con escala entera y aspecto `expand`. El pixel art se agranda en
+múltiplos exactos, el texto se dibuja a la resolución real de la pantalla (nítido en monitores grandes)
+y la vista llena la ventana en cualquier relación de aspecto, sin barras. El zoom mínimo de la cámara
+hace que el mapa cubra toda la pantalla; la interfaz se acomoda al tamaño en `main.gd::_layout()`.
+
 ## Tests
 
 ```

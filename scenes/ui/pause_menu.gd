@@ -62,14 +62,12 @@ func _init() -> void:
 
 
 func open() -> void:
-	position = Vector2.ZERO
-	size = get_viewport_rect().size
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	show()
 	_options.hide()
 	slots.hide()
 	_panel.show()
-	_panel.reset_size()
-	_panel.position = (get_viewport_rect().size - _panel.size) * 0.5
+	UiTheme.keep_centered(_panel)
 
 
 func _show_slots(mode) -> void:

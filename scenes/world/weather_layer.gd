@@ -19,7 +19,7 @@ func _ready() -> void:
 	if ResourceLoader.exists(PARTICLES):
 		_tex = load(PARTICLES)
 	for i in 240:
-		_drops.append(Vector3(_rng.randf() * 640.0, _rng.randf() * 360.0, _rng.randf() * TAU))
+		_drops.append(Vector3(_rng.randf() * 800.0, _rng.randf() * 800.0, _rng.randf() * TAU))
 
 
 func _process(delta: float) -> void:

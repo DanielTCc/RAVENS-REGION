@@ -18,7 +18,6 @@ var _last_count := -1
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(300, 0)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 2)
@@ -54,7 +53,7 @@ func _init() -> void:
 	_list = RichTextLabel.new()
 	_list.bbcode_enabled = true
 	_list.scroll_active = true
-	_list.custom_minimum_size = Vector2(0, 200)
+	_list.custom_minimum_size = Vector2(0, 60)
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_list.add_theme_font_size_override("normal_font_size", 9)
 	box.add_child(_list)

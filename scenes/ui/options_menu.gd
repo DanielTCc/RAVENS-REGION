@@ -51,9 +51,4 @@ func _check(text: String, key: String) -> CheckBox:
 
 func open() -> void:
 	show()
-	_center()
-
-
-func _center() -> void:
-	reset_size()
-	position = (get_viewport_rect().size - size) * 0.5
+	UiTheme.keep_centered(self)
