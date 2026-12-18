@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="TerrainDef" format=3]
+
+[ext_resource type="Script" path="res://src/world/terrain_def.gd" id="1_netcq"]
+
+[resource]
+script = ExtResource("1_netcq")
+id = &"forest_floor"
+display_name = "Suelo de bosque"
+move_cost = 1.6
+atlas_row = 1
+color = Color(0.24313726, 0.41960785, 0.20392157, 1)

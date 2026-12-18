@@ -10,7 +10,27 @@ var crows: Array[CrowState] = []
 var sources: Array[ResourceSource] = []
 var events: Array[Dictionary] = []
 var current_tick: int = 0
+## Cuadrícula lógica del mundo; null en mundos abstractos (tests sin terreno).
+var grid: WorldGrid
+var navigator: GridNavigator
 var _next_id: int = 1
+
+
+func set_grid(world_grid: WorldGrid) -> void:
+	grid = world_grid
+	navigator = GridNavigator.new(grid) if grid != null else null
+
+
+## Camino en unidades de mundo. Sin cuadrícula es una línea recta.
+func find_path(from: Vector2, to: Vector2) -> PackedVector2Array:
+	if navigator == null:
+		return PackedVector2Array([to])
+	return navigator.find_path(from, to)
+
+
+## Costo de movimiento del terreno en [param pos] (1 sin cuadrícula).
+func move_cost_at(pos: Vector2) -> float:
+	return grid.move_cost(grid.world_to_cell(pos)) if grid != null else 1.0
 
 
 func add_crow(def: CrowDef, pos: Vector2, crow_name: String = "") -> CrowState:
@@ -78,6 +98,7 @@ func log_event(type: StringName, data: Dictionary = {}) -> void:
 
 func to_dict() -> Dictionary:
 	return {
+		"grid": grid.to_dict() if grid != null else {},
 		"current_tick": current_tick,
 		"next_id": _next_id,
 		"crows": crows.map(func(r): return r.to_dict()),

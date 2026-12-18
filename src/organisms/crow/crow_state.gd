@@ -21,6 +21,9 @@ var action: Action = Action.IDLE
 var goal_need: StringName = &""
 ## Id de la fuente objetivo, -1 si ninguna.
 var target_source_id: int = -1
+## Camino actual (puntos de mundo) y destino para el que se calculó.
+var path: PackedVector2Array = PackedVector2Array()
+var path_goal: Vector2 = Vector2.INF
 var alive: bool = true
 var death_cause: StringName = &""
 var death_tick: int = -1
@@ -95,14 +98,48 @@ func _perform_action(world) -> void:
 			var dist := position.distance_to(source.position)
 			if dist > def.reach_distance:
 				action = Action.MOVING
-				position = position.move_toward(source.position, def.move_speed)
-				needs.change(def.rest_need, -def.move_energy_cost_per_tick)
+				if not travel_to(world, source.position):
+					# Inalcanzable: abandona el objetivo.
+					target_source_id = -1
+					goal_need = &""
+					action = Action.IDLE
 			else:
 				action = Action.CONSUMING
 				var taken: float = source.consume(def.intake_per_tick)
 				needs.change(goal_need, taken * source.def.nutrition_per_unit)
 				if source.is_empty():
 					world.log_event(&"resource_depleted", {"source": source.id, "by": id})
+
+
+## Avanza un tick hacia [param target] siguiendo un camino de la cuadrícula.
+## La velocidad se divide por el costo del terreno actual. Devuelve false si
+## no existe camino.
+func travel_to(world, target: Vector2) -> bool:
+	if path_goal != target or path.is_empty():
+		path = world.find_path(position, target)
+		path_goal = target
+		if path.is_empty():
+			path_goal = Vector2.INF
+			return false
+	var cost: float = world.move_cost_at(position)
+	var budget := def.move_speed / cost
+	while budget > 0.0 and not path.is_empty():
+		var waypoint := path[0]
+		var d := position.distance_to(waypoint)
+		if d <= budget:
+			position = waypoint
+			budget -= d
+			path.remove_at(0)
+		else:
+			position = position.move_toward(waypoint, budget)
+			budget = 0.0
+	needs.change(def.rest_need, -def.move_energy_cost_per_tick * cost)
+	return true
+
+
+func clear_path() -> void:
+	path = PackedVector2Array()
+	path_goal = Vector2.INF
 
 
 func _die(world, cause: StringName, tick_index: int) -> void:

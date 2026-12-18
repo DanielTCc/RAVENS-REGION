@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="ResourceDef" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="ResourceDef" format=3]
 
 [ext_resource type="Script" path="res://src/world/resource_def.gd" id="1_res"]
 
@@ -10,4 +10,4 @@ capacity = 60.0
 initial_amount = 60.0
 regen_per_tick = 0.1
 depleted_cooldown_ticks = 300
-nutrition_per_unit = 1.0
+spawn_terrains = Array[StringName]([&"grass", &"forest_floor"])
