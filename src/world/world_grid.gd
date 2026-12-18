@@ -81,6 +81,34 @@ func cells_with_terrain(terrain_ids: Array) -> Array[Vector2i]:
 	return out
 
 
+## Grupos conectados (4 vecinos) de celdas con terreno en [param terrain_ids],
+## cada uno en orden de fila. Sirve para lagos, bosques, etc.
+func terrain_bodies(terrain_ids: Array) -> Array[Array]:
+	var cells_of := cells_with_terrain(terrain_ids)
+	var member := {}
+	for c in cells_of:
+		member[c] = true
+	var seen := {}
+	var out: Array[Array] = []
+	for start in cells_of:
+		if seen.has(start):
+			continue
+		var body: Array[Vector2i] = []
+		var queue: Array[Vector2i] = [start]
+		seen[start] = true
+		while not queue.is_empty():
+			var c: Vector2i = queue.pop_front()
+			body.append(c)
+			for d in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]:
+				var n: Vector2i = c + d
+				if member.has(n) and not seen.has(n):
+					seen[n] = true
+					queue.append(n)
+		body.sort_custom(func(a, b): return a.y < b.y or (a.y == b.y and a.x < b.x))
+		out.append(body)
+	return out
+
+
 func passable_cells() -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	for y in height:

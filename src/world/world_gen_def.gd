@@ -13,10 +13,10 @@ extends Resource
 
 @export_group("Elevación")
 @export var elevation_frequency: float = 0.06
-@export var deep_water_below: float = -0.45
-@export var shallow_water_below: float = -0.3
-@export var shore_below: float = -0.22
-@export var rock_above: float = 0.45
+@export var deep_water_below: float = -0.4
+@export var shallow_water_below: float = -0.25
+@export var shore_below: float = -0.17
+@export var rock_above: float = 0.42
 
 @export_group("Humedad")
 @export var moisture_frequency: float = 0.09

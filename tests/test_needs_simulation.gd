@@ -124,4 +124,7 @@ func _test_setup_is_deterministic() -> void:
 		a.step(t)
 		b.step(t)
 	_check(a.to_dict() == b.to_dict(), "misma semilla, mismo estado tras 3000 ticks")
-	_check(a.sources.size() == setup.food_count + setup.water_count, "crea todas las fuentes")
+	var water := a.sources.filter(func(s): return s.def == setup.water_def).size()
+	var food := a.sources.filter(func(s): return s.def == setup.food_def).size()
+	_check(food == setup.food_count, "crea todas las fuentes de comida")
+	_check(water >= 1 and (setup.water_per_body or water == setup.water_count), "crea agua (%d fuentes)" % water)

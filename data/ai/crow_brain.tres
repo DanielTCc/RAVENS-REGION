@@ -1,0 +1,259 @@
+[gd_resource type="Resource" script_class="BrainDef" format=3]
+
+[ext_resource type="Script" path="res://src/ai/response_curve.gd" id="1_curve"]
+[ext_resource type="Script" path="res://src/ai/consideration_def.gd" id="2_cons"]
+[ext_resource type="Script" path="res://src/ai/action_def.gd" id="3_action"]
+[ext_resource type="Script" path="res://src/ai/brain_def.gd" id="4_brain"]
+
+[sub_resource type="Resource" id="urgency"]
+script = ExtResource("1_curve")
+type = 1
+m = 1.0
+k = 2.0
+c = 0.0
+b = 0.0
+invert = false
+
+[sub_resource type="Resource" id="night_dampen"]
+script = ExtResource("1_curve")
+type = 0
+m = -0.5
+k = 1.0
+c = 0.0
+b = 1.0
+invert = false
+
+[sub_resource type="Resource" id="tired"]
+script = ExtResource("1_curve")
+type = 1
+m = 1.0
+k = 2.0
+c = 0.0
+b = 0.0
+invert = false
+
+[sub_resource type="Resource" id="night_only"]
+script = ExtResource("1_curve")
+type = 3
+m = 1.0
+k = 1.0
+c = 0.5
+b = 0.0
+invert = false
+
+[sub_resource type="Resource" id="sleep_need"]
+script = ExtResource("1_curve")
+type = 0
+m = 0.7
+k = 1.0
+c = 0.0
+b = 0.3
+invert = false
+
+[sub_resource type="Resource" id="curiosity"]
+script = ExtResource("1_curve")
+type = 0
+m = 0.8
+k = 1.0
+c = 0.0
+b = 0.2
+invert = false
+
+[sub_resource type="Resource" id="comfort"]
+script = ExtResource("1_curve")
+type = 1
+m = 1.0
+k = 2.0
+c = 0.0
+b = 0.0
+invert = true
+
+[sub_resource type="Resource" id="day_only"]
+script = ExtResource("1_curve")
+type = 3
+m = 1.0
+k = 1.0
+c = 0.5
+b = 0.0
+invert = true
+
+[sub_resource type="Resource" id="availability"]
+script = ExtResource("1_curve")
+type = 0
+m = 0.6
+k = 1.0
+c = 0.0
+b = 0.4
+invert = false
+
+[sub_resource type="Resource" id="not_starving"]
+script = ExtResource("1_curve")
+type = 1
+m = 1.0
+k = 4.0
+c = 0.0
+b = 0.0
+invert = true
+
+[sub_resource type="Resource" id="identity"]
+script = ExtResource("1_curve")
+type = 0
+m = 1.0
+k = 1.0
+c = 0.0
+b = 0.0
+invert = false
+
+[sub_resource type="Resource" id="cons_1"]
+script = ExtResource("2_cons")
+input = &"need_drive"
+param = &"hunger"
+curve = SubResource("urgency")
+label = "hambre"
+
+[sub_resource type="Resource" id="cons_2"]
+script = ExtResource("2_cons")
+input = &"is_night"
+param = &""
+curve = SubResource("night_dampen")
+label = "de noche busca menos"
+
+[sub_resource type="Resource" id="cons_12"]
+script = ExtResource("2_cons")
+input = &"known_source"
+param = &"hunger"
+curve = SubResource("availability")
+label = "recuerda dónde hay"
+
+[sub_resource type="Resource" id="cons_13"]
+script = ExtResource("2_cons")
+input = &"known_source"
+param = &"thirst"
+curve = SubResource("availability")
+label = "recuerda dónde hay"
+
+[sub_resource type="Resource" id="cons_14"]
+script = ExtResource("2_cons")
+input = &"max_need"
+param = &""
+curve = SubResource("not_starving")
+label = "no duerme con hambre o sed extremas"
+
+[sub_resource type="Resource" id="act_seek_hunger"]
+script = ExtResource("3_action")
+id = &"seek_hunger"
+behavior = &"seek_resource"
+param = &"hunger"
+weight = 1.0
+momentum = 1.6
+considerations = Array[ExtResource("2_cons")]([SubResource("cons_1"), SubResource("cons_2"), SubResource("cons_12")])
+
+[sub_resource type="Resource" id="cons_3"]
+script = ExtResource("2_cons")
+input = &"need_drive"
+param = &"thirst"
+curve = SubResource("urgency")
+label = "sed"
+
+[sub_resource type="Resource" id="cons_4"]
+script = ExtResource("2_cons")
+input = &"is_night"
+param = &""
+curve = SubResource("night_dampen")
+label = "de noche busca menos"
+
+[sub_resource type="Resource" id="act_seek_thirst"]
+script = ExtResource("3_action")
+id = &"seek_thirst"
+behavior = &"seek_resource"
+param = &"thirst"
+weight = 1.0
+momentum = 1.6
+considerations = Array[ExtResource("2_cons")]([SubResource("cons_3"), SubResource("cons_4"), SubResource("cons_13")])
+
+[sub_resource type="Resource" id="cons_5"]
+script = ExtResource("2_cons")
+input = &"need"
+param = &"energy"
+curve = SubResource("tired")
+label = "cansancio"
+
+[sub_resource type="Resource" id="act_rest"]
+script = ExtResource("3_action")
+id = &"rest"
+behavior = &"rest"
+param = &"energy"
+weight = 1.0
+considerations = Array[ExtResource("2_cons")]([SubResource("cons_5")])
+
+[sub_resource type="Resource" id="cons_6"]
+script = ExtResource("2_cons")
+input = &"is_night"
+param = &""
+curve = SubResource("night_only")
+label = "es de noche"
+
+[sub_resource type="Resource" id="cons_7"]
+script = ExtResource("2_cons")
+input = &"need"
+param = &"energy"
+curve = SubResource("sleep_need")
+label = "sueño"
+
+[sub_resource type="Resource" id="act_sleep"]
+script = ExtResource("3_action")
+id = &"sleep"
+behavior = &"rest"
+param = &"energy"
+weight = 0.8
+considerations = Array[ExtResource("2_cons")]([SubResource("cons_6"), SubResource("cons_7"), SubResource("cons_14")])
+
+[sub_resource type="Resource" id="cons_8"]
+script = ExtResource("2_cons")
+input = &"unexplored"
+param = &""
+curve = SubResource("curiosity")
+label = "mapa sin explorar"
+
+[sub_resource type="Resource" id="cons_9"]
+script = ExtResource("2_cons")
+input = &"max_need"
+param = &""
+curve = SubResource("comfort")
+label = "sin carencias"
+
+[sub_resource type="Resource" id="cons_10"]
+script = ExtResource("2_cons")
+input = &"is_night"
+param = &""
+curve = SubResource("day_only")
+label = "solo de día"
+
+[sub_resource type="Resource" id="act_explore"]
+script = ExtResource("3_action")
+id = &"explore"
+behavior = &"explore"
+param = &""
+weight = 0.35
+considerations = Array[ExtResource("2_cons")]([SubResource("cons_8"), SubResource("cons_9"), SubResource("cons_10")])
+
+[sub_resource type="Resource" id="cons_11"]
+script = ExtResource("2_cons")
+input = &"constant"
+param = &""
+curve = SubResource("identity")
+label = "siempre"
+
+[sub_resource type="Resource" id="act_idle"]
+script = ExtResource("3_action")
+id = &"idle"
+behavior = &"idle"
+param = &""
+weight = 0.08
+considerations = Array[ExtResource("2_cons")]([SubResource("cons_11")])
+
+[resource]
+script = ExtResource("4_brain")
+actions = Array[ExtResource("3_action")]([SubResource("act_seek_hunger"), SubResource("act_seek_thirst"), SubResource("act_rest"), SubResource("act_sleep"), SubResource("act_explore"), SubResource("act_idle")])
+momentum = 1.3
+noise = 0.01

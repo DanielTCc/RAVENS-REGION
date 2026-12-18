@@ -66,17 +66,64 @@ Lógica pura (RefCounted) avanzada por `Simulation.ticked`; los nodos solo obser
   - `data/worlds/prototype.tres` (`EcosystemSetup`): cuántos cuervos y fuentes, y en qué área.
 - **Estado**: `NeedsState`, `CrowState` (`src/organisms/`), `ResourceSource`, `EcosystemState` (`src/world/`).
   Cada clase tiene `to_dict()` para persistencia.
-- **Reglas**: cada necesidad es una reserva (100 = satisfecha). Baja por tick; moverse gasta energía extra.
-  El cuervo atiende la necesidad urgente más baja, vuela a la fuente no vacía más cercana y consume
-  hasta saciarse; la energía se recupera descansando. Si cualquier reserva llega a 0, muere para
-  siempre y se registra un evento `crow_died` con la causa. Las fuentes se agotan, esperan su
-  enfriamiento y se regeneran hasta su capacidad.
-- **Provisional**: el cuervo conoce todas las fuentes; la percepción y la memoria espacial lo reemplazarán.
+- **Reglas**: cada necesidad es una reserva (100 = satisfecha). Baja por tick; moverse gasta energía extra
+  (multiplicada por el costo del terreno). Si cualquier reserva llega a 0, muere para siempre y se
+  registra un evento `crow_died` con la causa. Las fuentes se agotan, esperan su enfriamiento y se
+  regeneran hasta su capacidad.
 
-Tests: `godot --headless --path . -s res://tests/test_needs_simulation.gd`
+## Mundo: cuadrícula lógica y navegación
+
+- `WorldGrid` (`src/world/world_grid.gd`): terreno por celda de 16 px; el movimiento sigue siendo continuo.
+- `TerrainDef` (`data/terrains/*.tres`): transitable, costo de movimiento, visibilidad, fila del tileset.
+  Roca es intransitable; agua y bosque son más lentos; el bosque reduce la vista.
+- `WorldGenDef` (`data/worlds/prototype_gen.tres`): genera el mapa con ruido de elevación y humedad a
+  partir de la semilla (mismo número, mismo mundo).
+- `GridNavigator` (`src/world/navigation/`): A* (`AStarGrid2D`) con el costo de cada terreno.
+- `EcosystemSetup` reparte arbustos en pasto/bosque y pone una fuente de agua por cada lago o charca
+  (`water_per_body`). Cada cuervo nace conociendo su territorio (`initial_knowledge_radius`).
+
+## Percepción, memoria y decisión del cuervo
+
+El cuervo ya no conoce el mundo: cada tick sigue el ciclo
+**necesidades → percepción → memoria → decisión → conducta → muerte** (`CrowState.tick`).
+
+- **Percepción** (`src/organisms/perception/`, `PerceptionDef` en `crow.tres`): ve las fuentes dentro de
+  un radio que se reduce de noche y en el bosque. Lo visto son copias: pueden quedar desactualizadas.
+- **Memoria espacial** (`src/organisms/memory/`, `MemoryDef`): recuerda fuentes (cantidad vista y cuándo)
+  y regiones exploradas. La fiabilidad decae con una vida media; la cantidad esperada tiende a un
+  supuesto a priori, así una fuente vista vacía vuelve a parecer prometedora con el tiempo. Olvida lo
+  poco fiable, tiene capacidad limitada y borra lo que ya no encuentra al mirar.
+- **Decisor por utilidad** (`src/ai/`, datos en `data/ai/crow_brain.tres`): genérico, no sabe nada del
+  cuervo. Cada `ActionDef` tiene consideraciones (`ConsiderationDef`: entrada + `ResponseCurve`) que se
+  multiplican con compensación; gana la de mayor puntaje, con inercia para la acción en curso y un
+  ruido mínimo con el RNG del cuervo. Las entradas las da `CrowContext` (carencia, previsión para la
+  noche, si es de noche, fuente recordada, mapa sin explorar…). Para cambiar el comportamiento se
+  editan los datos, no el código.
+- **Conductas** (`CrowState`): `seek_resource` (va a la mejor fuente recordada o explora para encontrar
+  una; al llegar puede encontrarla vacía), `rest`, `explore` (regiones poco vistas), `idle`.
+- **Eventos**: `source_discovered`, `source_forgotten`, `found_empty_source`, `decision`,
+  `resource_depleted`, `crow_died`.
+
+Balance actual: con la semilla de cada mundo de 1 a 20, 19 cuervos sobreviven 28 días; el otro muere
+por agotamiento el día 27.
+
+## Vista
+
+`scenes/world/ecosystem_view.gd` dibuja terreno, fuentes y cuervos, tiñe por estación y oscurece de
+noche. Si existen los PNG de `assets/` los usa (`tilesets/terrain.png`, `sprites/crow/crow.png` con
+cuadros de 24x24, `sprites/resources/berry_bush.png`, `sprites/props/tree.png`); si no, dibuja con
+primitivas. Con `debug_overlay` muestra el radio de visión, el camino y los recuerdos (la opacidad es la
+fiabilidad). El HUD muestra la intención del cuervo y los puntajes de las mejores acciones.
 
 ## Tests
 
 ```
 godot --headless --path . -s res://tests/run_tests.gd
+godot --headless --path . -s res://tests/test_needs_simulation.gd
+godot --headless --path . -s res://tests/test_world_grid.gd
+godot --headless --path . -s res://tests/test_perception.gd
+godot --headless --path . -s res://tests/test_spatial_memory.gd
+godot --headless --path . -s res://tests/test_utility_ai.gd
 ```
+
+Captura sin abrir el editor: `godot --path . -s res://tools/screenshot.gd -- 600 captura.png`

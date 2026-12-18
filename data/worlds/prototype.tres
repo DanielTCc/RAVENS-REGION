@@ -10,6 +10,11 @@
 script = ExtResource("1_setup")
 crow_def = ExtResource("2_crow")
 food_def = ExtResource("3_bush")
+food_count = 4
 water_def = ExtResource("4_pond")
+water_count = 4
+water_per_body = true
+min_water_body_cells = 2
 area = Rect2(0, 0, 640, 352)
 world_gen = ExtResource("5_gecqq")
+initial_knowledge_radius = 192.0
