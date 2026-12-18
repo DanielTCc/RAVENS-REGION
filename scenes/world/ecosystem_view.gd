@@ -9,6 +9,7 @@ const ACTION_LABELS := {
 	CrowState.Action.CONSUMING: "comiendo/bebiendo",
 	CrowState.Action.RESTING: "descansando",
 	CrowState.Action.DEAD: "muerto",
+	CrowState.Action.EXPLORING: "explorando",
 }
 const FOOD_COLOR := Color("4f8a3c")
 const WATER_COLOR := Color("3b6fb6")
@@ -90,6 +91,17 @@ static func _darkness(tick: int) -> float:
 func _draw() -> void:
 	if ecosystem == null:
 		return
+	for crow in ecosystem.crows:
+		if not crow.alive:
+			continue
+		# Recuerdos: rombo cuya opacidad es la fiabilidad.
+		for entry in crow.memory.entries.values():
+			var rel: float = crow.memory.reliability(entry, ecosystem.current_tick)
+			var c := FOOD_COLOR if entry.kind == &"hunger" else WATER_COLOR
+			c = c.lightened(0.5)
+			c.a = 0.25 + 0.75 * rel
+			var p: Vector2 = entry.position + Vector2(0, -11)
+			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -3), p + Vector2(3, 0), p + Vector2(0, 3), p + Vector2(-3, 0)]), c)
 	for crow in ecosystem.crows:
 		if crow.alive and crow.perception_radius > 0.0:
 			draw_arc(crow.position, crow.perception_radius, 0.0, TAU, 48, Color(1, 1, 1, 0.18), 1.0)

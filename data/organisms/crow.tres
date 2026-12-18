@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://src/organisms/crow/crow_def.gd" id="1_crow"]
 [ext_resource type="Script" path="res://src/organisms/need_def.gd" id="2_need"]
 [ext_resource type="Script" path="res://src/organisms/perception/perception_def.gd" id="3_perception"]
+[ext_resource type="Script" path="res://src/organisms/memory/memory_def.gd" id="4_memory"]
 
 [sub_resource type="Resource" id="need_hunger"]
 script = ExtResource("2_need")
@@ -37,11 +38,24 @@ radius = 96.0
 night_multiplier = 0.45
 interval_ticks = 1
 
+[sub_resource type="Resource" id="memory"]
+script = ExtResource("4_memory")
+half_life_ticks = 720.0
+forget_below = 0.05
+capacity = 24
+prior_fill = 0.5
+min_expected_fill = 0.15
+region_size_cells = 4
+region_half_life_ticks = 2880.0
+exploration_samples = 12
+exploration_distance_scale = 160.0
+
 [resource]
 script = ExtResource("1_crow")
 species_id = &"crow"
 needs = Array[ExtResource("2_need")]([SubResource("need_hunger"), SubResource("need_thirst"), SubResource("need_energy")])
 perception = SubResource("perception")
+memory = SubResource("memory")
 rest_need = &"energy"
 rest_recovery_per_tick = 0.6
 move_speed = 2.0

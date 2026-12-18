@@ -10,6 +10,8 @@ var crows: Array[CrowState] = []
 var sources: Array[ResourceSource] = []
 var events: Array[Dictionary] = []
 var current_tick: int = 0
+## Semilla de la que se derivan los flujos aleatorios de cada organismo.
+var seed: int = 0
 ## Cuadrícula lógica del mundo; null en mundos abstractos (tests sin terreno).
 var grid: WorldGrid
 var navigator: GridNavigator
@@ -28,6 +30,28 @@ func find_path(from: Vector2, to: Vector2) -> PackedVector2Array:
 	return navigator.find_path(from, to)
 
 
+## Tamaño de celda (16 si no hay cuadrícula).
+func cell_size() -> int:
+	return grid.cell_size if grid != null else 16
+
+
+## [param count] puntos transitables al azar: centros de celda en el mapa o,
+## sin cuadrícula, puntos a hasta 200 unidades de [param from].
+func random_points(from: Vector2, count: int, rng: RandomNumberGenerator) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	if grid == null:
+		for i in count:
+			out.append(from + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(32.0, 200.0))
+		return out
+	var tries := count * 8
+	while out.size() < count and tries > 0:
+		tries -= 1
+		var cell := Vector2i(rng.randi_range(0, grid.width - 1), rng.randi_range(0, grid.height - 1))
+		if grid.is_passable(cell):
+			out.append(grid.cell_to_world(cell))
+	return out
+
+
 ## Costo de movimiento del terreno en [param pos] (1 sin cuadrícula).
 func move_cost_at(pos: Vector2) -> float:
 	return grid.move_cost(grid.world_to_cell(pos)) if grid != null else 1.0
@@ -35,6 +59,7 @@ func move_cost_at(pos: Vector2) -> float:
 
 func add_crow(def: CrowDef, pos: Vector2, crow_name: String = "") -> CrowState:
 	var crow := CrowState.new(_next_id, def, pos)
+	crow.rng.seed = SimRng.derive_seed(seed, "crow_%d" % _next_id)
 	crows.append(crow)
 	_next_id += 1
 	crow.name = crow_name if crow_name != "" else "Cuervo %d" % crows.size()
@@ -68,19 +93,6 @@ func get_source(source_id: int) -> ResourceSource:
 	return null
 
 
-func find_nearest_source(need_id: StringName, from: Vector2) -> ResourceSource:
-	var best: ResourceSource = null
-	var best_dist := INF
-	for source in sources:
-		if source.def.satisfies != need_id or source.is_empty():
-			continue
-		var d := from.distance_squared_to(source.position)
-		if d < best_dist:
-			best_dist = d
-			best = source
-	return best
-
-
 ## Fuentes cuyo centro está a distancia <= [param radius], en orden de id.
 func sources_in_radius(pos: Vector2, radius: float) -> Array[ResourceSource]:
 	var out: Array[ResourceSource] = []
@@ -110,6 +122,7 @@ func to_dict() -> Dictionary:
 	return {
 		"grid": grid.to_dict() if grid != null else {},
 		"current_tick": current_tick,
+		"seed": seed,
 		"next_id": _next_id,
 		"crows": crows.map(func(r): return r.to_dict()),
 		"sources": sources.map(func(s): return s.to_dict()),

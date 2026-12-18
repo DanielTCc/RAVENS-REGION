@@ -1,32 +1,55 @@
 class_name CrowState
 extends RefCounted
-## Estado mutable de un cuervo individual y su lógica de necesidades por tick.
+## Estado mutable de un cuervo individual y su ciclo por tick:
+## necesidades -> percepción -> memoria -> decisión -> conducta -> muerte.
 ##
-## Toma de decisiones mínima (provisional): atiende la necesidad más urgente,
-## va hacia la fuente no vacía más cercana que la satisface y la consume hasta
-## quedar satisfecho. La energía se recupera descansando. Si cualquier
-## necesidad llega a 0, el cuervo muere de forma permanente.
-## La percepción y la memoria espacial reemplazarán el conocimiento total de
-## las fuentes en una etapa posterior.
+## El cuervo no conoce el mundo: solo lo que percibe en su radio y lo que
+## recuerda, con una fiabilidad que decae. Puede equivocarse (volar a una
+## fuente que ya se vació), quedarse sin recursos y morir para siempre.
 
-enum Action { IDLE, MOVING, CONSUMING, RESTING, DEAD }
+## Actividad física visible (para la vista y el registro).
+enum Action { IDLE, MOVING, CONSUMING, RESTING, DEAD, EXPLORING }
+## Resultado de ejecutar un tick de conducta.
+enum Status { RUNNING, DONE, FAILED }
+
+const BEHAVIOR_SEEK := &"seek_resource"
+const BEHAVIOR_REST := &"rest"
+const BEHAVIOR_EXPLORE := &"explore"
+const BEHAVIOR_IDLE := &"idle"
 
 var id: int = 0
 var name: String = ""
 var def: CrowDef
 var needs: NeedsState
+var memory: SpatialMemory
+## Flujo aleatorio propio (decisiones, exploración). Determinista por semilla.
+var rng := RandomNumberGenerator.new()
 var position: Vector2 = Vector2.ZERO
 var action: Action = Action.IDLE
-## Necesidad que se está atendiendo (&"" si ninguna).
+
+## Intención actual: id de la acción elegida por el decisor (&"" si ninguna).
+var intent: StringName = &""
+## Conducta que ejecuta la intención y su parámetro (p. ej. la necesidad).
+var behavior: StringName = &""
+var behavior_param: StringName = &""
+## Necesidad que se está atendiendo (&"" si ninguna). Atajo de behavior_param.
 var goal_need: StringName = &""
 ## Id de la fuente objetivo, -1 si ninguna.
 var target_source_id: int = -1
+## Destino de exploración, INF si ninguno.
+var explore_target: Vector2 = Vector2.INF
+## Tick en que empezó la intención actual.
+var intent_since: int = 0
+
 ## Camino actual (puntos de mundo) y destino para el que se calculó.
 var path: PackedVector2Array = PackedVector2Array()
 var path_goal: Vector2 = Vector2.INF
 ## Observaciones del último escaneo de percepción (no se persisten).
 var perceived: Array[Dictionary] = []
 var perception_radius: float = 0.0
+## Puntajes de la última decisión, para depurar y mostrar (no se persisten).
+var last_scores: Dictionary = {}
+
 var alive: bool = true
 var death_cause: StringName = &""
 var death_tick: int = -1
@@ -38,18 +61,20 @@ func _init(crow_id: int = 0, crow_def: CrowDef = null, pos: Vector2 = Vector2.ZE
 	def = crow_def
 	position = pos
 	needs = NeedsState.new(def.needs if def else [])
+	memory = SpatialMemory.new(def.memory if def else null)
 
 
-## Avanza un tick. `world` debe exponer find_nearest_source(kind, pos) y
-## get_source(id), y log_event(type, data). Devuelve false si el cuervo está muerto.
+## Avanza un tick. `world` es un EcosystemState. Devuelve false si está muerto.
 func tick(world, tick_index: int) -> bool:
 	if not alive:
 		return false
 	age_ticks += 1
 	needs.decay()
 	perceive(world, tick_index)
-	_choose_action(world)
-	_perform_action(world)
+	_decide(world, tick_index)
+	var status := _run_behavior(world, tick_index)
+	if status != Status.RUNNING:
+		_end_intent()
 	var cause := needs.depleted_need()
 	if cause != &"":
 		_die(world, cause, tick_index)
@@ -57,7 +82,9 @@ func tick(world, tick_index: int) -> bool:
 	return true
 
 
-## Escanea el entorno según la percepción de la especie.
+# --- Percepción y memoria --------------------------------------------------
+
+## Escanea el entorno según la percepción de la especie y lo recuerda.
 func perceive(world, tick_index: int) -> void:
 	if def.perception == null:
 		return
@@ -65,65 +92,159 @@ func perceive(world, tick_index: int) -> void:
 		return
 	perception_radius = Perception.effective_radius(def.perception, world, position, tick_index)
 	perceived = Perception.scan(world, position, perception_radius, tick_index)
+	var changes := memory.update_from_perception(perceived, position, perception_radius, tick_index)
+	memory.mark_seen_area(position, perception_radius, world.cell_size(), tick_index)
+	for source_id in changes.discovered:
+		var e: Dictionary = memory.entries[source_id]
+		world.log_event(&"source_discovered", {
+			"crow": id, "source": source_id, "kind": String(e.kind),
+			"x": e.position.x, "y": e.position.y})
+	for source_id in memory.forget(tick_index):
+		world.log_event(&"source_forgotten", {"crow": id, "source": source_id})
 
 
-func _choose_action(world) -> void:
-	# Seguir con la necesidad actual hasta satisfacerla.
-	if goal_need != &"" and not needs.is_satisfied(goal_need):
-		if goal_need == def.rest_need:
-			action = Action.RESTING
+# --- Decisión --------------------------------------------------------------
+
+## Elige la intención. Regla mínima: atender la necesidad urgente más baja.
+func _decide(world, tick_index: int) -> void:
+	var urgent := needs.most_urgent()
+	if intent != &"":
+		# Solo interrumpe si otra necesidad está mucho peor que la actual.
+		if urgent == &"" or urgent == goal_need or goal_need == &"":
 			return
-		var current = world.get_source(target_source_id)
-		if current != null and not current.is_empty():
+		if _ratio(urgent) * 2.0 > _ratio(goal_need):
 			return
-		# La fuente se agotó: buscar otra.
-		if _target_nearest(world, goal_need):
-			return
-	goal_need = needs.most_urgent()
+	if urgent == &"":
+		_start_intent(world, &"idle", BEHAVIOR_IDLE, &"", tick_index, 0.0)
+	elif urgent == def.rest_need:
+		_start_intent(world, &"rest", BEHAVIOR_REST, urgent, tick_index, 0.0)
+	else:
+		_start_intent(world, StringName("seek_%s" % urgent), BEHAVIOR_SEEK, urgent, tick_index, 0.0)
+
+
+func _ratio(need: StringName) -> float:
+	return needs.get_value(need) / needs.defs[need].max_value
+
+
+func _start_intent(world, intent_id: StringName, behavior_id: StringName, param: StringName, tick_index: int, score: float) -> void:
+	var previous := intent
+	intent = intent_id
+	behavior = behavior_id
+	behavior_param = param
+	goal_need = param if behavior_id == BEHAVIOR_SEEK or behavior_id == BEHAVIOR_REST else &""
 	target_source_id = -1
-	if goal_need == &"":
-		action = Action.IDLE
-	elif goal_need == def.rest_need:
-		action = Action.RESTING
-	elif not _target_nearest(world, goal_need):
-		# No conoce ninguna fuente disponible: espera.
-		action = Action.IDLE
+	explore_target = Vector2.INF
+	intent_since = tick_index
+	clear_path()
+	if previous != intent_id and behavior_id != BEHAVIOR_IDLE:
+		world.log_event(&"decision", {
+			"crow": id, "intent": String(intent_id), "from": String(previous),
+			"score": snappedf(score, 0.001)})
 
 
-func _target_nearest(world, need_id: StringName) -> bool:
-	var source = world.find_nearest_source(need_id, position)
-	if source == null:
-		target_source_id = -1
-		return false
-	target_source_id = source.id
-	action = Action.MOVING
-	return true
+func _end_intent() -> void:
+	intent = &""
+	behavior = &""
+	behavior_param = &""
+	goal_need = &""
+	target_source_id = -1
+	explore_target = Vector2.INF
+	clear_path()
 
 
-func _perform_action(world) -> void:
-	match action:
-		Action.RESTING:
+# --- Conductas -------------------------------------------------------------
+
+func _run_behavior(world, tick_index: int) -> Status:
+	match behavior:
+		BEHAVIOR_SEEK:
+			return _seek_resource(world, tick_index)
+		BEHAVIOR_REST:
+			action = Action.RESTING
 			needs.change(def.rest_need, def.rest_recovery_per_tick)
-		Action.MOVING, Action.CONSUMING:
-			var source = world.get_source(target_source_id)
-			if source == null:
-				action = Action.IDLE
-				return
-			var dist := position.distance_to(source.position)
-			if dist > def.reach_distance:
-				action = Action.MOVING
-				if not travel_to(world, source.position):
-					# Inalcanzable: abandona el objetivo.
-					target_source_id = -1
-					goal_need = &""
-					action = Action.IDLE
-			else:
-				action = Action.CONSUMING
-				var taken: float = source.consume(def.intake_per_tick)
-				needs.change(goal_need, taken * source.def.nutrition_per_unit)
-				if source.is_empty():
-					world.log_event(&"resource_depleted", {"source": source.id, "by": id})
+			return Status.DONE if needs.is_satisfied(def.rest_need) else Status.RUNNING
+		BEHAVIOR_EXPLORE:
+			return _explore(world, tick_index)
+		_:
+			action = Action.IDLE
+			return Status.DONE
 
+
+## Busca y consume una fuente recordada de [member behavior_param]. Si no
+## recuerda ninguna útil, explora para encontrarla.
+func _seek_resource(world, tick_index: int) -> Status:
+	var need := behavior_param
+	if needs.is_satisfied(need):
+		return Status.DONE
+	_retarget(need, tick_index)
+	if target_source_id == -1:
+		var st := _explore(world, tick_index)
+		return Status.RUNNING if st != Status.FAILED else Status.FAILED
+	var entry: Dictionary = memory.entries[target_source_id]
+	if position.distance_to(entry.position) > def.reach_distance:
+		action = Action.MOVING
+		if not travel_to(world, entry.position):
+			# Inalcanzable: lo descarta de la memoria para no insistir.
+			memory.entries.erase(target_source_id)
+			target_source_id = -1
+		return Status.RUNNING
+	# Llegó: lo que encuentra es la realidad, no el recuerdo.
+	var source: ResourceSource = world.get_source(target_source_id)
+	if source == null or source.is_empty():
+		action = Action.IDLE
+		world.log_event(&"found_empty_source", {"crow": id, "source": target_source_id})
+		target_source_id = -1
+		return Status.RUNNING
+	action = Action.CONSUMING
+	var taken: float = source.consume(def.intake_per_tick)
+	needs.change(need, taken * source.def.nutrition_per_unit)
+	entry.amount = source.amount
+	entry.seen_tick = tick_index
+	if source.is_empty():
+		world.log_event(&"resource_depleted", {"source": source.id, "by": id})
+	return Status.RUNNING
+
+
+## Elige o cambia la fuente objetivo según la memoria. Cambia de objetivo
+## solo si el actual parece vacío o hay uno claramente mejor.
+func _retarget(need: StringName, tick_index: int) -> void:
+	var scale := def.memory.exploration_distance_scale if def.memory else 160.0
+	# Cuanto más apremia la necesidad, menos exigente con lo que espera encontrar.
+	var min_fill := memory.def.min_expected_fill * _ratio(need)
+	var best := memory.best_source(need, position, tick_index, scale, min_fill)
+	if best.is_empty():
+		target_source_id = -1
+		return
+	if target_source_id == best.entry.source_id:
+		return
+	if target_source_id != -1 and memory.entries.has(target_source_id):
+		var cur: Dictionary = memory.entries[target_source_id]
+		var cur_fill := memory.expected_fill(cur, tick_index)
+		var cur_score := cur_fill / (1.0 + position.distance_to(cur.position) / scale)
+		if cur_fill >= min_fill and cur_fill > 0.0 and best.score < cur_score * 1.25:
+			return
+	target_source_id = best.entry.source_id
+	explore_target = Vector2.INF
+	clear_path()
+
+
+## Vuela hacia una región poco vista. DONE al llegar.
+func _explore(world, tick_index: int) -> Status:
+	if explore_target == Vector2.INF:
+		var samples := def.memory.exploration_samples if def.memory else 12
+		var candidates: Array[Vector2] = world.random_points(position, samples, rng)
+		if candidates.is_empty():
+			return Status.FAILED
+		explore_target = memory.pick_exploration_target(candidates, position, world.cell_size(), tick_index, rng)
+	action = Action.EXPLORING
+	if position.distance_to(explore_target) <= def.reach_distance:
+		explore_target = Vector2.INF
+		return Status.DONE
+	if not travel_to(world, explore_target):
+		explore_target = Vector2.INF
+	return Status.RUNNING
+
+
+# --- Movimiento ------------------------------------------------------------
 
 ## Avanza un tick hacia [param target] siguiendo un camino de la cuadrícula.
 ## La velocidad se divide por el costo del terreno actual. Devuelve false si
@@ -156,13 +277,14 @@ func clear_path() -> void:
 	path_goal = Vector2.INF
 
 
+# --- Muerte y persistencia -------------------------------------------------
+
 func _die(world, cause: StringName, tick_index: int) -> void:
 	alive = false
 	action = Action.DEAD
 	death_cause = cause
 	death_tick = tick_index
-	goal_need = &""
-	target_source_id = -1
+	_end_intent()
 	world.log_event(&"crow_died", {
 		"crow": id,
 		"name": name,
@@ -181,13 +303,21 @@ func to_dict() -> Dictionary:
 		"x": position.x,
 		"y": position.y,
 		"action": action,
-		"goal_need": String(goal_need),
+		"intent": String(intent),
+		"behavior": String(behavior),
+		"behavior_param": String(behavior_param),
+		"intent_since": intent_since,
 		"target_source_id": target_source_id,
+		"explore_x": explore_target.x if explore_target != Vector2.INF else null,
+		"explore_y": explore_target.y if explore_target != Vector2.INF else null,
 		"alive": alive,
 		"death_cause": String(death_cause),
 		"death_tick": death_tick,
 		"age_ticks": age_ticks,
 		"needs": needs.to_dict(),
+		"memory": memory.to_dict(),
+		"rng_seed": rng.seed,
+		"rng_state": rng.state,
 	}
 
 
@@ -196,10 +326,21 @@ func load_dict(data: Dictionary) -> void:
 	name = String(data.get("name", name))
 	position = Vector2(float(data.get("x", 0.0)), float(data.get("y", 0.0)))
 	action = int(data.get("action", Action.IDLE)) as Action
-	goal_need = StringName(data.get("goal_need", ""))
+	intent = StringName(data.get("intent", ""))
+	behavior = StringName(data.get("behavior", ""))
+	behavior_param = StringName(data.get("behavior_param", ""))
+	goal_need = behavior_param if behavior == BEHAVIOR_SEEK or behavior == BEHAVIOR_REST else &""
+	intent_since = int(data.get("intent_since", 0))
 	target_source_id = int(data.get("target_source_id", -1))
+	var ex = data.get("explore_x")
+	var ey = data.get("explore_y")
+	explore_target = Vector2(float(ex), float(ey)) if ex != null and ey != null else Vector2.INF
 	alive = bool(data.get("alive", true))
 	death_cause = StringName(data.get("death_cause", ""))
 	death_tick = int(data.get("death_tick", -1))
 	age_ticks = int(data.get("age_ticks", 0))
 	needs.load_dict(data.get("needs", {}))
+	memory.load_dict(data.get("memory", {}))
+	rng.seed = int(data.get("rng_seed", rng.seed))
+	rng.state = int(data.get("rng_state", rng.state))
+	clear_path()

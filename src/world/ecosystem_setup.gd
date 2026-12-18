@@ -20,6 +20,7 @@ extends Resource
 ## Crea un EcosystemState nuevo usando [param rng] para las posiciones.
 func build(rng: RandomNumberGenerator) -> EcosystemState:
 	var eco := EcosystemState.new()
+	eco.seed = rng.randi()
 	if world_gen != null:
 		eco.set_grid(world_gen.generate(rng))
 	var used := {}
