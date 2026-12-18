@@ -6,7 +6,9 @@ Simulación de ecosistema 2D (top-down, pixel art) en **Godot 4.8**, centrada en
 
 1. Instalar Godot 4.8 estable.
 2. En el gestor de proyectos: *Importar* → elegir `project.godot`.
-3. F5 ejecuta `scenes/main/main.tscn`.
+3. F5 abre la pantalla de inicio (`scenes/menu/title_screen.tscn`): *Nuevo mundo* (con semilla opcional;
+   vacía = al azar), *Opciones* y *Salir*. Las opciones se guardan en `user://opciones.cfg`
+   (autoload `Settings`).
 
 ### Controles
 
@@ -17,6 +19,12 @@ Simulación de ecosistema 2D (top-down, pixel art) en **Godot 4.8**, centrada en
 - **Herramientas** (columna derecha): *Ver* selecciona un cuervo o una fuente y muestra su estado y su
   memoria; *Arbusto* y *Agua* crean fuentes en una celda libre; *Borrar* quita una fuente; *Cuervo*
   suelta un cuervo nuevo. Esc vuelve a *Ver*. Todo queda registrado como eventos de la simulación.
+- **Menú de pausa**: Esc, el botón de menú o "atrás" en Android. Continuar, Opciones, Nuevo mundo,
+  Menú principal y Salir.
+- **Historia** (botón o tecla H): la vida del cuervo seleccionado, del hecho más reciente al más
+  antiguo, con un resumen (edad, comidas, bebidas, descubrimientos, distancia). El filtro "Solo lo
+  importante" oculta las decisiones.
+- **Seguir** (botón o tecla F): con zoom, la cámara sigue al cuervo seleccionado.
 - El movimiento se dibuja interpolado entre ticks, así se ve fluido a cualquier FPS aunque la lógica
   avance a 10 ticks por segundo (x1).
 
@@ -137,6 +145,7 @@ godot --headless --path . -s res://tests/test_perception.gd
 godot --headless --path . -s res://tests/test_spatial_memory.gd
 godot --headless --path . -s res://tests/test_utility_ai.gd
 godot --headless --path . -s res://tests/test_interaction.gd
+godot --headless --path . -s res://tests/test_history.gd
 ```
 
 Captura sin abrir el editor: `godot --path . -s res://tools/screenshot.gd -- 600 captura.png`

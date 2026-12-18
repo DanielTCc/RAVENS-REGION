@@ -16,14 +16,14 @@ const TOOL_LABELS := {
 	Tool.CROW: "Cuervo",
 }
 const TOOL_HINTS := {
-	Tool.INSPECT: "Tocá un cuervo o una fuente para ver su estado. Arrastrá para mover la cámara.",
-	Tool.BUSH: "Tocá una celda libre para plantar un arbusto.",
-	Tool.WATER: "Tocá una celda libre para crear una charca.",
-	Tool.ERASE: "Tocá una fuente para quitarla.",
-	Tool.CROW: "Tocá una celda transitable para soltar un cuervo nuevo.",
+	Tool.INSPECT: "Toca un cuervo o una fuente para ver su estado. Arrastra para mover la cámara.",
+	Tool.BUSH: "Toca una celda libre para plantar un arbusto.",
+	Tool.WATER: "Toca una celda libre para crear una charca.",
+	Tool.ERASE: "Toca una fuente para quitarla.",
+	Tool.CROW: "Toca una celda transitable para soltar un cuervo nuevo.",
 }
-const UI_DIR := "res://assets/sprites/ui/"
-const ICON_SIZE := 12
+const PauseMenu := preload("res://scenes/ui/pause_menu.gd")
+const TITLE_SCENE := "res://scenes/menu/title_screen.tscn"
 const HistoryPanel := preload("res://scenes/ui/history_panel.gd")
 const MIN_ZOOM := 1.0
 const MAX_ZOOM := 4.0
@@ -44,11 +44,18 @@ var _dragging := false
 var _touches := {}  # índice -> posición en pantalla (para pellizcar)
 var _theme: Theme
 ## Si es true y hay un cuervo seleccionado, la cámara lo sigue (con zoom).
-var follow_selected := true
+var follow_selected := true:
+	set(value):
+		follow_selected = value
+		if _follow_btn != null:
+			_follow_btn.set_pressed_no_signal(value)
 var _speed_icons: Texture2D
 var _tool_icons: Texture2D
 var _hud_icons: Texture2D
 var _history: PanelContainer
+var _pause_menu: Control
+var _follow_btn: Button
+var _speed_before_menu := 1
 
 
 func _ready() -> void:
@@ -57,7 +64,10 @@ func _ready() -> void:
 	_reset_camera()
 	Simulation.world_started.connect(func(_s): _reset_camera())
 	_build_ui()
-	_set_speed(1)
+	Settings.changed.connect(_apply_settings)
+	_apply_settings()
+	follow_selected = Settings.camera_follow
+	_set_speed(Settings.start_speed)
 	_set_tool(Tool.INSPECT)
 	Simulation.ticked.connect(_on_ticked)
 	_on_ticked(Simulation.get_tick())
@@ -65,74 +75,40 @@ func _ready() -> void:
 
 # --- Interfaz --------------------------------------------------------------
 
-## Tema con los fondos de assets/sprites/ui/ (si existen). Botón: 3 estados
-## de 16x16 en 9-slice de 4 px; presionado corre el contenido 1 px.
-func _build_theme() -> void:
-	_theme = Theme.new()
-	_theme.default_font_size = 10
-	var button_tex := _load_ui("button.png")
-	if button_tex != null:
-		var states := {"normal": 0, "hover": 1, "pressed": 2, "hover_pressed": 2, "focus": -1}
-		for state in states:
-			if states[state] < 0:
-				_theme.set_stylebox(state, "Button", StyleBoxEmpty.new())
-				continue
-			var sb := StyleBoxTexture.new()
-			sb.texture = button_tex
-			sb.region_rect = Rect2(states[state] * 16, 0, 16, 16)
-			sb.set_texture_margin_all(4)
-			sb.set_content_margin_all(3)
-			if states[state] == 2:
-				sb.content_margin_left = 4
-				sb.content_margin_top = 4
-				sb.content_margin_right = 2
-				sb.content_margin_bottom = 2
-			_theme.set_stylebox(state, "Button", sb)
-	var panel_tex := _load_ui("panel.png")
-	if panel_tex != null:
-		var pb := StyleBoxTexture.new()
-		pb.texture = panel_tex
-		pb.set_texture_margin_all(4)
-		pb.content_margin_left = 5
-		pb.content_margin_right = 5
-		pb.content_margin_top = 3
-		pb.content_margin_bottom = 3
-		_theme.set_stylebox("normal", "Label", pb)
-	_speed_icons = _load_ui("speed_icons.png")
-	_tool_icons = _load_ui("tool_icons.png")
-	_hud_icons = _load_ui("hud_icons.png")
-
-
-static func _load_ui(file: String) -> Texture2D:
-	var path := UI_DIR + file
-	return load(path) if ResourceLoader.exists(path) else null
+func _load_atlases() -> void:
+	_theme = UiTheme.get_theme()
+	_speed_icons = UiTheme.load_ui("speed_icons.png")
+	_tool_icons = UiTheme.load_ui("tool_icons.png")
+	_hud_icons = UiTheme.load_ui("hud_icons.png")
 
 
 static func _icon(atlas: Texture2D, index: int) -> Texture2D:
-	if atlas == null:
-		return null
-	var t := AtlasTexture.new()
-	t.atlas = atlas
-	t.region = Rect2(index * ICON_SIZE, 0, ICON_SIZE, ICON_SIZE)
-	return t
+	return UiTheme.icon(atlas, index)
 
 
 func _build_ui() -> void:
-	_build_theme()
-	if _theme.has_stylebox("normal", "Label"):
-		_theme.set_stylebox("panel", "PanelContainer", _theme.get_stylebox("normal", "Label"))
+	_load_atlases()
 	for label in [_label, $HUD/CrowLabel]:
-		if _theme.has_stylebox("normal", "Label"):
-			label.add_theme_stylebox_override("normal", _theme.get_stylebox("normal", "Label"))
+		label.add_theme_stylebox_override("normal", _theme.get_stylebox("normal", "Label"))
 	var speed_box := HBoxContainer.new()
 	speed_box.add_theme_constant_override("separation", 1)
 	speed_box.anchor_left = 1.0
 	speed_box.anchor_right = 1.0
-	speed_box.offset_left = -140
+	speed_box.offset_left = -190
 	speed_box.offset_right = -4
 	speed_box.offset_top = 2
 	speed_box.alignment = BoxContainer.ALIGNMENT_END
 	_hud.add_child(speed_box)
+	var menu_btn := _make_button("Menú", null, UiTheme.hud_icon(UiTheme.HudIcon.MENU))
+	menu_btn.toggle_mode = false
+	menu_btn.tooltip_text = "Menú (Esc)"
+	menu_btn.pressed.connect(open_pause_menu)
+	speed_box.add_child(menu_btn)
+	_follow_btn = _make_button("Seguir", null, UiTheme.hud_icon(UiTheme.HudIcon.FOLLOW))
+	_follow_btn.tooltip_text = "La cámara sigue al cuervo seleccionado (F)"
+	_follow_btn.toggled.connect(func(on): follow_selected = on)
+	speed_box.add_child(_follow_btn)
+	speed_box.add_child(VSeparator.new())
 	var speed_group := ButtonGroup.new()
 	for i in SPEEDS.size():
 		var b := _make_button(SPEED_LABELS[i], speed_group, _icon(_speed_icons, i))
@@ -174,12 +150,49 @@ func _build_ui() -> void:
 	_history.set_close_icon(_icon(_hud_icons, 3))
 	_hud.add_child(_history)
 
+	_pause_menu = PauseMenu.new()
+	_pause_menu.hide()
+	_pause_menu.resume_requested.connect(close_pause_menu)
+	_pause_menu.new_world_requested.connect(func():
+		Simulation.start(randi())
+		close_pause_menu())
+	_pause_menu.main_menu_requested.connect(func(): get_tree().change_scene_to_file(TITLE_SCENE))
+
 	_hint = Label.new()
 	_hint.add_theme_font_size_override("font_size", 9)
 	_hint.add_theme_color_override("font_outline_color", Color.BLACK)
 	_hint.add_theme_constant_override("outline_size", 4)
 	_hint.position = Vector2(4, 40)
 	_hud.add_child(_hint)
+	_hud.add_child(_pause_menu)  # encima de todo
+
+
+func _apply_settings() -> void:
+	_view.debug_overlay = Settings.show_debug
+	if _hint != null:
+		_hint.visible = Settings.show_hints
+
+
+func open_pause_menu() -> void:
+	if _pause_menu.visible:
+		return
+	_speed_before_menu = _speed_index if _speed_index != 0 else 1
+	_set_speed(0)
+	_pause_menu.open()
+
+
+func close_pause_menu() -> void:
+	_pause_menu.hide()
+	_set_speed(_speed_before_menu)
+
+
+func _notification(what: int) -> void:
+	# Botón "atrás" de Android: abre o cierra el menú en vez de salir.
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if _pause_menu.visible:
+			close_pause_menu()
+		else:
+			open_pause_menu()
 
 
 func toggle_history() -> void:
@@ -247,13 +260,22 @@ func _follow_crow(delta: float) -> void:
 # --- Entrada ---------------------------------------------------------------
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _pause_menu.visible and not (event is InputEventKey):
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_SPACE:
 			_set_speed(0 if _speed_index != 0 else 1)
 		elif event.keycode >= KEY_1 and event.keycode <= KEY_6:
 			_set_speed(event.keycode - KEY_1)
 		elif event.keycode == KEY_ESCAPE:
-			_set_tool(Tool.INSPECT)
+			if _pause_menu.visible:
+				close_pause_menu()
+			elif tool != Tool.INSPECT:
+				_set_tool(Tool.INSPECT)
+			else:
+				open_pause_menu()
+		elif event.keycode == KEY_F:
+			follow_selected = not follow_selected
 		elif event.keycode == KEY_H:
 			toggle_history()
 		return
