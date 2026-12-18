@@ -157,6 +157,8 @@ func _build_ui() -> void:
 		Simulation.start(randi())
 		close_pause_menu())
 	_pause_menu.main_menu_requested.connect(func(): get_tree().change_scene_to_file(TITLE_SCENE))
+	_pause_menu.save_requested.connect(save_to_slot)
+	_pause_menu.load_requested.connect(load_from_slot)
 
 	_hint = Label.new()
 	_hint.add_theme_font_size_override("font_size", 9)
@@ -184,6 +186,7 @@ func open_pause_menu() -> void:
 func close_pause_menu() -> void:
 	_pause_menu.hide()
 	_set_speed(_speed_before_menu)
+	_on_ticked(Simulation.get_tick())
 
 
 func _notification(what: int) -> void:
@@ -193,6 +196,28 @@ func _notification(what: int) -> void:
 			close_pause_menu()
 		else:
 			open_pause_menu()
+
+
+## Guarda el mundo actual en la ranura y muestra el resultado en el menú.
+func save_to_slot(slot: int) -> void:
+	var err := SaveGame.write_slot(slot, _view.capture_save())
+	_pause_menu.slots.refresh()
+	if err == OK:
+		_pause_menu.slots.show_status("Partida guardada en la ranura %d." % (slot + 1))
+	else:
+		_pause_menu.slots.show_status("No se pudo guardar (%s)." % error_string(err))
+
+
+## Carga la partida de la ranura y vuelve al juego (en pausa).
+func load_from_slot(slot: int) -> void:
+	var r := SaveGame.read_slot(slot)
+	if not r.ok:
+		_pause_menu.slots.show_status("No se pudo cargar.\n%s" % r.error)
+		return
+	_history.hide()
+	Simulation.load_game(r.data)
+	_speed_before_menu = 0
+	close_pause_menu()
 
 
 func toggle_history() -> void:

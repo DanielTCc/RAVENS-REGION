@@ -87,7 +87,12 @@ static func _load_optional(path: String) -> Texture2D:
 
 
 func _rebuild() -> void:
-	ecosystem = setup.build(Simulation.rng("world_layout"))
+	var saved := Simulation.take_pending_save()
+	if saved.is_empty():
+		ecosystem = setup.build(Simulation.rng("world_layout"))
+	else:
+		setup = SaveGame.setup_for(saved, setup)
+		ecosystem = SaveGame.restore_world(saved, setup)
 	ecosystem.event_logged.connect(_on_event)
 	_terrain.grid = ecosystem.grid
 	_facing.clear()
@@ -151,6 +156,11 @@ func spawn_crow(pos: Vector2) -> bool:
 	selected_crow = ecosystem.add_crow(setup.crow_def, p)
 	_refresh()
 	return true
+
+
+## Contenido para guardar la partida en este instante.
+func capture_save() -> Dictionary:
+	return SaveGame.capture(ecosystem, Simulation.get_state(), setup.resource_path)
 
 
 func world_rect() -> Rect2:

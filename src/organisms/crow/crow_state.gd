@@ -366,6 +366,11 @@ func to_dict() -> Dictionary:
 		"needs": needs.to_dict(),
 		"memory": memory.to_dict(),
 		"stats": stats.duplicate(),
+		# Camino y comida en curso: sin ellos, un mundo cargado no seguiría
+		# exactamente igual que el original.
+		"path": _path_to_array(),
+		"path_goal": [path_goal.x, path_goal.y] if path_goal != Vector2.INF else null,
+		"session": {"gain": _session_gain, "source": _session_source, "need": String(_session_need)},
 		# Como texto: JSON guarda números como float y perdería precisión.
 		"rng_seed": str(rng.seed),
 		"rng_state": str(rng.state),
@@ -399,3 +404,21 @@ func load_dict(data: Dictionary) -> void:
 	rng.seed = String(str(data.get("rng_seed", rng.seed))).to_int()
 	rng.state = String(str(data.get("rng_state", rng.state))).to_int()
 	clear_path()
+	var pts: Array = data.get("path", [])
+	for i in range(0, pts.size() - 1, 2):
+		path.append(Vector2(float(pts[i]), float(pts[i + 1])))
+	var goal = data.get("path_goal")
+	if goal is Array and goal.size() == 2:
+		path_goal = Vector2(float(goal[0]), float(goal[1]))
+	var session: Dictionary = data.get("session", {})
+	_session_gain = float(session.get("gain", 0.0))
+	_session_source = int(session.get("source", -1))
+	_session_need = StringName(session.get("need", ""))
+
+
+func _path_to_array() -> Array:
+	var out := []
+	for p in path:
+		out.append(p.x)
+		out.append(p.y)
+	return out

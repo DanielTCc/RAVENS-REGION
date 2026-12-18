@@ -80,9 +80,9 @@ Lógica pura (RefCounted) avanzada por `Simulation.ticked`; los nodos solo obser
 
 - **Datos** (`data/`, Resources `.tres` editables en el inspector):
   - `data/organisms/crow.tres` (`CrowDef`): necesidades `hunger`, `thirst`, `energy` (`NeedDef`:
-    máximo, valor inicial, caída por tick, umbral urgente y de saciedad), velocidad, consumo, descanso.
+	máximo, valor inicial, caída por tick, umbral urgente y de saciedad), velocidad, consumo, descanso.
   - `data/resources/berry_bush.tres`, `water_pond.tres` (`ResourceDef`): capacidad, regeneración
-    por tick, enfriamiento tras agotarse, necesidad que satisfacen.
+	por tick, enfriamiento tras agotarse, necesidad que satisfacen.
   - `data/worlds/prototype.tres` (`EcosystemSetup`): cuántos cuervos y fuentes, y en qué área.
 - **Estado**: `NeedsState`, `CrowState` (`src/organisms/`), `ResourceSource`, `EcosystemState` (`src/world/`).
   Cada clase tiene `to_dict()` para persistencia.
@@ -127,6 +127,23 @@ El cuervo ya no conoce el mundo: cada tick sigue el ciclo
 Balance actual: con la semilla de cada mundo de 1 a 20, 19 cuervos sobreviven 28 días; el otro muere
 por agotamiento el día 27.
 
+## Guardar y cargar
+
+- **Desde el juego**: menú de pausa → *Guardar partida* / *Cargar partida*. Hay 3 ranuras; para pisar una
+  ocupada hay que tocarla dos veces. Al cargar, el mundo queda en pausa.
+- **Desde el inicio**: *Continuar* retoma la partida más reciente; *Cargar partida* deja elegir la ranura.
+- **Archivos**: `user://partidas/ranura_N.json` (en Windows, `%APPDATA%/Godot/app_userdata/Ravens Region/`).
+  Se escriben primero a un `.tmp` y después se renombran, así un corte no deja la ranura dañada.
+- **Formato** (`SaveGame`, `src/persistence/save_game.gd`): JSON con cabecera `format` + `version`, un
+  `summary` para el menú, la ruta del `EcosystemSetup`, el estado de `Simulation` (reloj y flujos
+  aleatorios, con los enteros de 64 bits como texto) y `EcosystemState.to_dict()`. Las definiciones
+  (especie, recursos, terrenos) se guardan por id y se toman de los datos al cargar.
+- **Versiones**: `parse()` rechaza archivos de otro juego, dañados o de una versión más nueva, y
+  `migrate()` trae los viejos al formato actual paso a paso. Al cambiar el formato hay que subir
+  `SaveGame.VERSION` y agregar el paso en `migrate()`.
+- Un mundo cargado sigue **exactamente** igual que si no se hubiera guardado (lo verifica
+  `tests/test_persistence.gd`): por eso también se guardan el camino en curso y la comida a medias.
+
 ## Vista
 
 `scenes/world/ecosystem_view.gd` dibuja terreno, fuentes y cuervos, tiñe por estación y oscurece de
@@ -146,6 +163,7 @@ godot --headless --path . -s res://tests/test_spatial_memory.gd
 godot --headless --path . -s res://tests/test_utility_ai.gd
 godot --headless --path . -s res://tests/test_interaction.gd
 godot --headless --path . -s res://tests/test_history.gd
+godot --headless --path . -s res://tests/test_persistence.gd
 ```
 
 Captura sin abrir el editor: `godot --path . -s res://tools/screenshot.gd -- 600 captura.png`

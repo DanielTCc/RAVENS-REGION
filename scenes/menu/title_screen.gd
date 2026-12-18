@@ -1,12 +1,15 @@
 extends Control
-## Pantalla de inicio: nuevo mundo (con semilla opcional), opciones y salir.
+## Pantalla de inicio: continuar o cargar una partida, nuevo mundo (con
+## semilla opcional), opciones y salir.
 
 const GAME_SCENE := "res://scenes/main/main.tscn"
 const OptionsMenu := preload("res://scenes/ui/options_menu.gd")
+const SaveSlotsMenu := preload("res://scenes/ui/save_slots_menu.gd")
 
 var _seed_edit: LineEdit
 var _menu: VBoxContainer
 var _options: PanelContainer
+var _slots: PanelContainer
 
 
 func _ready() -> void:
@@ -57,8 +60,18 @@ func _build() -> void:
 
 	_menu = VBoxContainer.new()
 	_menu.add_theme_constant_override("separation", 5)
-	_menu.position = Vector2(245, 160)
+	_menu.position = Vector2(245, 150)
 	add_child(_menu)
+	var latest := SaveGame.latest_slot()
+	if latest != -1:
+		var cont := UiTheme.menu_button("Continuar")
+		cont.tooltip_text = "Retoma la partida guardada más reciente."
+		cont.pressed.connect(_load_slot.bind(latest))
+		_menu.add_child(cont)
+	var load_btn := UiTheme.menu_button("Cargar partida")
+	load_btn.disabled = latest == -1
+	load_btn.pressed.connect(_show_slots)
+	_menu.add_child(load_btn)
 	var play := UiTheme.menu_button("Nuevo mundo")
 	play.pressed.connect(_start)
 	_menu.add_child(play)
@@ -87,6 +100,28 @@ func _build() -> void:
 	_options.hide()
 	_options.closed.connect(func(): _menu.show())
 	add_child(_options)
+
+	_slots = SaveSlotsMenu.new()
+	_slots.hide()
+	_slots.closed.connect(func(): _menu.show())
+	_slots.slot_chosen.connect(_load_slot)
+	add_child(_slots)
+
+
+func _show_slots() -> void:
+	_menu.hide()
+	_slots.open(SaveSlotsMenu.Mode.LOAD)
+
+
+func _load_slot(slot: int) -> void:
+	var r := SaveGame.read_slot(slot)
+	if not r.ok:
+		if not _slots.visible:
+			_show_slots()
+		_slots.show_status("No se pudo cargar.\n%s" % r.error)
+		return
+	Simulation.load_game(r.data)
+	get_tree().change_scene_to_file(GAME_SCENE)
 
 
 func _show_options() -> void:
