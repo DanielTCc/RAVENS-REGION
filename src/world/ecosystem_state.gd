@@ -84,6 +84,60 @@ func step(tick_index: int) -> void:
 		crow.tick(self, tick_index)
 
 
+## Quita una fuente del mundo (p. ej. el jugador la borra). Los cuervos que la
+## recordaban lo descubren al volver a mirar. Devuelve false si no existía.
+func remove_source(source_id: int, cause: StringName = &"player") -> bool:
+	for i in sources.size():
+		if sources[i].id == source_id:
+			var s := sources[i]
+			sources.remove_at(i)
+			log_event(&"source_removed", {"source": source_id, "def": String(s.def.id), "by": String(cause)})
+			return true
+	return false
+
+
+## True si se puede poner una fuente en [param pos]: celda transitable y libre.
+func can_place_source(pos: Vector2) -> bool:
+	if grid != null:
+		var cell := grid.world_to_cell(pos)
+		if not grid.is_passable(cell):
+			return false
+		for s in sources:
+			if grid.world_to_cell(s.position) == cell:
+				return false
+		return true
+	return source_at(pos, 4.0) == null
+
+
+## Fuente más cercana a [param pos] dentro de [param radius], o null.
+func source_at(pos: Vector2, radius: float) -> ResourceSource:
+	var best: ResourceSource = null
+	var best_d := radius * radius
+	for s in sources:
+		var d := s.position.distance_squared_to(pos)
+		if d <= best_d:
+			best_d = d
+			best = s
+	return best
+
+
+## Cuervo más cercano a [param pos] dentro de [param radius], o null.
+func crow_at(pos: Vector2, radius: float) -> CrowState:
+	var best: CrowState = null
+	var best_d := radius * radius
+	for c in crows:
+		var d := c.position.distance_squared_to(pos)
+		if d <= best_d:
+			best_d = d
+			best = c
+	return best
+
+
+## Centra [param pos] en su celda si hay cuadrícula.
+func snap_to_cell(pos: Vector2) -> Vector2:
+	return grid.cell_to_world(grid.world_to_cell(pos)) if grid != null else pos
+
+
 func get_source(source_id: int) -> ResourceSource:
 	if source_id < 0:
 		return null

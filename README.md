@@ -6,7 +6,19 @@ Simulación de ecosistema 2D (top-down, pixel art) en **Godot 4.8**, centrada en
 
 1. Instalar Godot 4.8 estable.
 2. En el gestor de proyectos: *Importar* → elegir `project.godot`.
-3. F5 ejecuta `scenes/main/main.tscn`. Espacio pausa, ← / → cambian la velocidad.
+3. F5 ejecuta `scenes/main/main.tscn`.
+
+### Controles
+
+- **Velocidad** (arriba a la derecha): `||` pausa, x1, x2, x5, x20, x50. Teclado: Espacio pausa,
+  1 a 6 eligen la velocidad.
+- **Cámara**: rueda del mouse o pellizco para acercar; arrastrar (clic izquierdo con "Ver", o clic
+  derecho/medio con cualquier herramienta, o un dedo) para moverse.
+- **Herramientas** (columna derecha): *Ver* selecciona un cuervo o una fuente y muestra su estado y su
+  memoria; *Arbusto* y *Agua* crean fuentes en una celda libre; *Borrar* quita una fuente; *Cuervo*
+  suelta un cuervo nuevo. Esc vuelve a *Ver*. Todo queda registrado como eventos de la simulación.
+- El movimiento se dibuja interpolado entre ticks, así se ve fluido a cualquier FPS aunque la lógica
+  avance a 10 ticks por segundo (x1).
 
 Semilla del mundo: `godot --path . -- --seed=42` (sin argumento usa `Simulation.DEFAULT_SEED`).
 
@@ -124,6 +136,7 @@ godot --headless --path . -s res://tests/test_world_grid.gd
 godot --headless --path . -s res://tests/test_perception.gd
 godot --headless --path . -s res://tests/test_spatial_memory.gd
 godot --headless --path . -s res://tests/test_utility_ai.gd
+godot --headless --path . -s res://tests/test_interaction.gd
 ```
 
 Captura sin abrir el editor: `godot --path . -s res://tools/screenshot.gd -- 600 captura.png`

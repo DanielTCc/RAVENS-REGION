@@ -44,7 +44,6 @@ const CROW_ROWS := {  # Action -> [fila, cuadros]
 }
 ## Arbusto: 3 cuadros de 16x16 (lleno, a medias, vacío).
 const BUSH_SHEET := "res://assets/sprites/resources/berry_bush.png"
-const TREE_SPRITE := "res://assets/sprites/props/tree.png"
 const ANIM_MS_PER_FRAME := 160
 
 @export var setup: EcosystemSetup = preload("res://data/worlds/prototype.tres")
@@ -57,15 +56,22 @@ var _terrain: Node2D
 var _daylight: CanvasModulate
 var _crow_tex: Texture2D
 var _bush_tex: Texture2D
-var _tree_tex: Texture2D
 var _facing := {}  # crow id -> 1 (derecha) / -1 (izquierda)
 var _last_pos := {}
+## Posición de cada cuervo antes del último tick, para interpolar el dibujo.
+var _prev_pos := {}
+## Cuervo seleccionado (se muestra en el HUD), null = el primero vivo.
+var selected_crow: CrowState
+## Fuente seleccionada, o null.
+var selected_source: ResourceSource
+## Vista previa de la herramienta: celda bajo el cursor y si es válida.
+var preview_pos := Vector2.INF
+var preview_ok := false
 
 
 func _ready() -> void:
 	_crow_tex = _load_optional(CROW_SHEET)
 	_bush_tex = _load_optional(BUSH_SHEET)
-	_tree_tex = _load_optional(TREE_SPRITE)
 	_terrain = TerrainLayer.new()
 	_terrain.show_behind_parent = true
 	add_child(_terrain)
@@ -77,8 +83,7 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	if _crow_tex != null:
-		queue_redraw()  # animación de sprites
+	queue_redraw()  # interpolación y animación cada frame
 
 
 static func _load_optional(path: String) -> Texture2D:
@@ -91,12 +96,69 @@ func _rebuild() -> void:
 	_terrain.grid = ecosystem.grid
 	_facing.clear()
 	_last_pos.clear()
+	_prev_pos.clear()
+	selected_crow = null
+	selected_source = null
 	_refresh()
 
 
 func _on_ticked(tick: int) -> void:
+	for crow in ecosystem.crows:
+		_prev_pos[crow.id] = crow.position
 	ecosystem.step(tick)
 	_refresh()
+
+
+## Posición a dibujar: entre el tick anterior y el actual según el tiempo
+## real acumulado, así el movimiento es fluido aunque la lógica vaya a 10 ticks/s.
+func draw_position(crow: CrowState) -> Vector2:
+	var prev: Vector2 = _prev_pos.get(crow.id, crow.position)
+	if prev.distance_squared_to(crow.position) > 64.0 * 64.0:
+		return crow.position  # salto (carga, teletransporte)
+	return prev.lerp(crow.position, Simulation.clock.interpolation_alpha())
+
+
+# --- Herramientas del jugador ----------------------------------------------
+
+func select_at(pos: Vector2) -> void:
+	selected_crow = ecosystem.crow_at(pos, 10.0)
+	selected_source = null if selected_crow != null else ecosystem.source_at(pos, 9.0)
+	_refresh()
+
+
+## Pone una fuente de [param def] en la celda de [param pos]. Devuelve si pudo.
+func place_source(def: ResourceDef, pos: Vector2) -> bool:
+	var p := ecosystem.snap_to_cell(pos)
+	if not ecosystem.can_place_source(p):
+		return false
+	var src := ecosystem.add_source(def, p)
+	ecosystem.log_event(&"player_placed_source", {"source": src.id, "def": String(def.id), "x": p.x, "y": p.y})
+	_refresh()
+	return true
+
+
+func erase_at(pos: Vector2) -> bool:
+	var src := ecosystem.source_at(pos, 9.0)
+	if src == null:
+		return false
+	if selected_source == src:
+		selected_source = null
+	ecosystem.remove_source(src.id)
+	_refresh()
+	return true
+
+
+func spawn_crow(pos: Vector2) -> bool:
+	var p := ecosystem.snap_to_cell(pos)
+	if ecosystem.grid != null and not ecosystem.grid.is_passable(ecosystem.grid.world_to_cell(p)):
+		return false
+	selected_crow = ecosystem.add_crow(setup.crow_def, p)
+	_refresh()
+	return true
+
+
+func world_rect() -> Rect2:
+	return ecosystem.grid.bounds() if ecosystem != null and ecosystem.grid != null else get_viewport_rect()
 
 
 func _on_event(event: Dictionary) -> void:
@@ -122,7 +184,20 @@ func _refresh() -> void:
 	if status_label == null:
 		return
 	var lines: PackedStringArray = []
-	for crow in ecosystem.crows:
+	var shown: Array = []
+	if selected_crow == null:
+		var living := ecosystem.living_crows()
+		if not living.is_empty():
+			shown = [living[0]]
+	else:
+		shown = [selected_crow]
+	if selected_source != null:
+		lines.append("%s · %d/%d · %s" % [String(selected_source.def.id), selected_source.amount, selected_source.def.capacity,
+				"en enfriamiento" if selected_source.cooldown_left > 0 else ("vacía" if selected_source.is_empty() else "disponible")])
+	var alive_count := ecosystem.living_crows().size()
+	if ecosystem.crows.size() > 1:
+		lines.append("Cuervos vivos: %d de %d" % [alive_count, ecosystem.crows.size()])
+	for crow in shown:
 		if crow.alive:
 			lines.append("%s · %s (%s) · hambre %d · sed %d · energía %d · recuerda %d" % [
 				crow.name, INTENT_LABELS.get(crow.intent, String(crow.intent)), ACTION_LABELS[crow.action],
@@ -162,29 +237,20 @@ static func _darkness(tick: int) -> float:
 func _draw() -> void:
 	if ecosystem == null:
 		return
-	_draw_trees()
 	for source in ecosystem.sources:
 		_draw_source(source)
 	if debug_overlay:
 		_draw_debug()
 	for crow in ecosystem.crows:
 		_draw_crow(crow)
-
-
-## Árboles decorativos en parte del bosque (no afectan la simulación).
-func _draw_trees() -> void:
-	var g := ecosystem.grid
-	if g == null or _tree_tex == null:
-		return
-	for y in g.height:
-		for x in g.width:
-			var cell := Vector2i(x, y)
-			if g.get_terrain(cell).id != &"forest_floor":
-				continue
-			if absi((x * 92837111) ^ (y * 689287499)) % 5 != 0:
-				continue
-			var base := g.cell_to_world(cell) + Vector2(0, g.cell_size * 0.5)
-			draw_texture(_tree_tex, base - Vector2(16, 32))
+	if selected_crow != null:
+		draw_arc(draw_position(selected_crow) + Vector2(0, -6), 11.0, 0.0, TAU, 24, Color(1, 0.9, 0.3, 0.9), 1.0)
+	if selected_source != null and ecosystem.sources.has(selected_source):
+		draw_arc(selected_source.position, 10.0, 0.0, TAU, 24, Color(1, 0.9, 0.3, 0.9), 1.0)
+	if preview_pos != Vector2.INF:
+		var cs := float(ecosystem.cell_size())
+		var col := Color(1, 1, 1, 0.5) if preview_ok else Color(1, 0.2, 0.2, 0.5)
+		draw_rect(Rect2(preview_pos - Vector2(cs, cs) * 0.5, Vector2(cs, cs)), col, false, 1.0)
 
 
 func _draw_source(source: ResourceSource) -> void:
@@ -206,6 +272,9 @@ func _draw_debug() -> void:
 	for crow in ecosystem.crows:
 		if not crow.alive:
 			continue
+		if selected_crow != null and crow != selected_crow:
+			continue
+		var at := draw_position(crow)
 		# Recuerdos: rombo cuya opacidad es la fiabilidad.
 		for entry in crow.memory.entries.values():
 			var rel: float = crow.memory.reliability(entry, ecosystem.current_tick)
@@ -214,20 +283,21 @@ func _draw_debug() -> void:
 			var p: Vector2 = entry.position + Vector2(0, -11)
 			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -3), p + Vector2(3, 0), p + Vector2(0, 3), p + Vector2(-3, 0)]), c)
 		if crow.perception_radius > 0.0:
-			draw_arc(crow.position, crow.perception_radius, 0.0, TAU, 48, Color(1, 1, 1, 0.18), 1.0)
+			draw_arc(at, crow.perception_radius, 0.0, TAU, 48, Color(1, 1, 1, 0.18), 1.0)
 		if not crow.path.is_empty():
-			var pts := PackedVector2Array([crow.position])
+			var pts := PackedVector2Array([at])
 			pts.append_array(crow.path)
 			draw_polyline(pts, Color(1, 1, 1, 0.35), 1.0)
 
 
 func _draw_crow(crow: CrowState) -> void:
+	var at := draw_position(crow)
 	if _crow_tex == null:
 		var color := Color.BLACK if crow.alive else Color(0.4, 0.4, 0.4)
-		draw_circle(crow.position, 3.0, color)
+		draw_circle(at, 3.0, color)
 		if not crow.alive:
-			draw_line(crow.position + Vector2(-4, -4), crow.position + Vector2(4, 4), Color.DARK_RED, 1.0)
-			draw_line(crow.position + Vector2(-4, 4), crow.position + Vector2(4, -4), Color.DARK_RED, 1.0)
+			draw_line(at + Vector2(-4, -4), at + Vector2(4, 4), Color.DARK_RED, 1.0)
+			draw_line(at + Vector2(-4, 4), at + Vector2(4, -4), Color.DARK_RED, 1.0)
 		return
 	var row_info: Array = CROW_ROWS.get(crow.action, [0, 4])
 	if crow.action == CrowState.Action.MOVING and crow.path.size() <= 1 \
@@ -236,6 +306,6 @@ func _draw_crow(crow: CrowState) -> void:
 	var frame := (Time.get_ticks_msec() / ANIM_MS_PER_FRAME + crow.id) % int(row_info[1])
 	var src := Rect2(Vector2(frame, row_info[0]) * CROW_FRAME, CROW_FRAME)
 	var facing: float = _facing.get(crow.id, 1.0)
-	draw_set_transform(crow.position.round(), 0.0, Vector2(facing, 1.0))
+	draw_set_transform(at.round(), 0.0, Vector2(facing, 1.0))
 	draw_texture_rect_region(_crow_tex, Rect2(-CROW_ANCHOR, CROW_FRAME), src)
 	draw_set_transform(Vector2.ZERO)

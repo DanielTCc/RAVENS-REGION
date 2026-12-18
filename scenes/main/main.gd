@@ -1,31 +1,266 @@
 extends Node2D
-## Escena de arranque: muestra el estado del reloj. Placeholder hasta tener mundo.
+## Escena principal: reloj, controles de velocidad, cámara y herramientas
+## del jugador (estilo "caja de arena"). La simulación vive en EcosystemView;
+## aquí solo se traduce la entrada (mouse, teclado o táctil) a órdenes.
+
+enum Tool { INSPECT, BUSH, WATER, ERASE, CROW }
+
+## Velocidades disponibles (0 = pausa). Teclas 1..6 o los botones.
+const SPEEDS := [0.0, 1.0, 2.0, 5.0, 20.0, 50.0]
+const SPEED_LABELS := ["||", "x1", "x2", "x5", "x20", "x50"]
+const TOOL_LABELS := {
+	Tool.INSPECT: "Ver",
+	Tool.BUSH: "Arbusto",
+	Tool.WATER: "Agua",
+	Tool.ERASE: "Borrar",
+	Tool.CROW: "Cuervo",
+}
+const TOOL_HINTS := {
+	Tool.INSPECT: "Tocá un cuervo o una fuente para ver su estado. Arrastrá para mover la cámara.",
+	Tool.BUSH: "Tocá una celda libre para plantar un arbusto.",
+	Tool.WATER: "Tocá una celda libre para crear una charca.",
+	Tool.ERASE: "Tocá una fuente para quitarla.",
+	Tool.CROW: "Tocá una celda transitable para soltar un cuervo nuevo.",
+}
+const MIN_ZOOM := 1.0
+const MAX_ZOOM := 4.0
+const DRAG_THRESHOLD := 4.0
 
 @onready var _label: Label = $HUD/TimeLabel
+@onready var _view: Node2D = $EcosystemView
+@onready var _hud: CanvasLayer = $HUD
+
+var tool: Tool = Tool.INSPECT
+var _camera := Camera2D.new()
+var _speed_buttons: Array[Button] = []
+var _tool_buttons := {}
+var _hint: Label
+var _speed_index := 1
+var _press_pos := Vector2.INF
+var _dragging := false
+var _touches := {}  # índice -> posición en pantalla (para pellizcar)
 
 
 func _ready() -> void:
+	add_child(_camera)
+	_camera.make_current()
+	_reset_camera()
+	Simulation.world_started.connect(func(_s): _reset_camera())
+	_build_ui()
+	_set_speed(1)
+	_set_tool(Tool.INSPECT)
 	Simulation.ticked.connect(_on_ticked)
 	_on_ticked(Simulation.get_tick())
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_accept"):
-		Simulation.clock.paused = not Simulation.clock.paused
-	elif event.is_action_pressed("ui_right"):
-		Simulation.clock.time_scale = minf(Simulation.clock.time_scale * 2.0, 64.0)
-	elif event.is_action_pressed("ui_left"):
-		Simulation.clock.time_scale = maxf(Simulation.clock.time_scale / 2.0, 0.25)
+# --- Interfaz --------------------------------------------------------------
+
+func _build_ui() -> void:
+	var speed_box := HBoxContainer.new()
+	speed_box.add_theme_constant_override("separation", 1)
+	speed_box.anchor_left = 1.0
+	speed_box.anchor_right = 1.0
+	speed_box.offset_left = -170
+	speed_box.offset_right = -4
+	speed_box.offset_top = 2
+	speed_box.alignment = BoxContainer.ALIGNMENT_END
+	_hud.add_child(speed_box)
+	var speed_group := ButtonGroup.new()
+	for i in SPEEDS.size():
+		var b := _make_button(SPEED_LABELS[i], speed_group)
+		b.tooltip_text = "Pausa (Espacio)" if i == 0 else "Velocidad %s (tecla %d)" % [SPEED_LABELS[i], i + 1]
+		b.pressed.connect(_set_speed.bind(i))
+		speed_box.add_child(b)
+		_speed_buttons.append(b)
+
+	var tool_box := VBoxContainer.new()
+	tool_box.add_theme_constant_override("separation", 1)
+	tool_box.anchor_left = 1.0
+	tool_box.anchor_right = 1.0
+	tool_box.offset_left = -56
+	tool_box.offset_right = -4
+	tool_box.offset_top = 24
+	_hud.add_child(tool_box)
+	var tool_group := ButtonGroup.new()
+	for t in TOOL_LABELS:
+		var b := _make_button(TOOL_LABELS[t], tool_group)
+		b.pressed.connect(_set_tool.bind(t))
+		tool_box.add_child(b)
+		_tool_buttons[t] = b
+
+	_hint = Label.new()
+	_hint.add_theme_font_size_override("font_size", 9)
+	_hint.add_theme_color_override("font_outline_color", Color.BLACK)
+	_hint.add_theme_constant_override("outline_size", 4)
+	_hint.position = Vector2(4, 36)
+	_hud.add_child(_hint)
+
+
+func _make_button(text: String, group: ButtonGroup) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.toggle_mode = true
+	b.button_group = group
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(26, 18)
+	b.add_theme_font_size_override("font_size", 10)
+	return b
+
+
+func _set_speed(index: int) -> void:
+	_speed_index = index
+	if index == 0:
+		Simulation.clock.paused = true
 	else:
-		return
+		Simulation.clock.paused = false
+		Simulation.clock.time_scale = SPEEDS[index]
+	_speed_buttons[index].set_pressed_no_signal(true)
 	_on_ticked(Simulation.get_tick())
 
 
+func _set_tool(t: Tool) -> void:
+	tool = t
+	_tool_buttons[t].set_pressed_no_signal(true)
+	_hint.text = TOOL_HINTS[t]
+	_view.preview_pos = Vector2.INF
+
+
+# --- Entrada ---------------------------------------------------------------
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_SPACE:
+			_set_speed(0 if _speed_index != 0 else 1)
+		elif event.keycode >= KEY_1 and event.keycode <= KEY_6:
+			_set_speed(event.keycode - KEY_1)
+		elif event.keycode == KEY_ESCAPE:
+			_set_tool(Tool.INSPECT)
+		return
+	if event is InputEventMouseButton:
+		_on_mouse_button(event)
+	elif event is InputEventMouseMotion:
+		_on_mouse_motion(event)
+	elif event is InputEventScreenTouch:
+		if event.pressed:
+			_touches[event.index] = event.position
+		else:
+			_touches.erase(event.index)
+	elif event is InputEventScreenDrag:
+		_on_touch_drag(event)
+	elif event is InputEventMagnifyGesture:
+		_zoom_at(event.position, event.factor)
+
+
+func _on_mouse_button(event: InputEventMouseButton) -> void:
+	match event.button_index:
+		MOUSE_BUTTON_WHEEL_UP:
+			if event.pressed:
+				_zoom_at(event.position, 1.15)
+		MOUSE_BUTTON_WHEEL_DOWN:
+			if event.pressed:
+				_zoom_at(event.position, 1.0 / 1.15)
+		MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				_press_pos = event.position
+				_dragging = false
+			else:
+				if not _dragging and _press_pos != Vector2.INF and _touches.size() <= 1:
+					_apply_tool(_to_world(event.position))
+				_press_pos = Vector2.INF
+				_dragging = false
+
+
+func _on_mouse_motion(event: InputEventMouseMotion) -> void:
+	var panning := event.button_mask & (MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE) != 0
+	if event.button_mask & MOUSE_BUTTON_MASK_LEFT and _press_pos != Vector2.INF and _touches.size() <= 1:
+		if _dragging or event.position.distance_to(_press_pos) > DRAG_THRESHOLD:
+			_dragging = true
+			panning = true
+	if panning:
+		_camera.position -= event.relative / _camera.zoom
+		_clamp_camera()
+	_update_preview(_to_world(event.position))
+
+
+func _on_touch_drag(event: InputEventScreenDrag) -> void:
+	if _touches.size() < 2:
+		_touches[event.index] = event.position
+		return
+	# Pellizco con dos dedos: zoom según el cambio de distancia.
+	var keys := _touches.keys()
+	var other: Vector2 = _touches[keys[0] if keys[0] != event.index else keys[1]]
+	var before: Vector2 = _touches[event.index]
+	var d0 := before.distance_to(other)
+	var d1 := event.position.distance_to(other)
+	_touches[event.index] = event.position
+	_dragging = true
+	if d0 > 1.0:
+		_zoom_at((event.position + other) * 0.5, d1 / d0)
+
+
+func _apply_tool(pos: Vector2) -> void:
+	match tool:
+		Tool.INSPECT:
+			_view.select_at(pos)
+		Tool.BUSH:
+			_view.place_source(_view.setup.food_def, pos)
+		Tool.WATER:
+			_view.place_source(_view.setup.water_def, pos)
+		Tool.ERASE:
+			_view.erase_at(pos)
+		Tool.CROW:
+			_view.spawn_crow(pos)
+	_update_preview(pos)
+
+
+func _update_preview(pos: Vector2) -> void:
+	if tool == Tool.INSPECT or tool == Tool.ERASE or _view.ecosystem == null:
+		_view.preview_pos = Vector2.INF
+		return
+	var eco: EcosystemState = _view.ecosystem
+	var p := eco.snap_to_cell(pos)
+	_view.preview_pos = p
+	if tool == Tool.CROW:
+		_view.preview_ok = eco.grid == null or eco.grid.is_passable(eco.grid.world_to_cell(p))
+	else:
+		_view.preview_ok = eco.can_place_source(p)
+
+
+# --- Cámara ----------------------------------------------------------------
+
+func _to_world(screen_pos: Vector2) -> Vector2:
+	return get_canvas_transform().affine_inverse() * screen_pos
+
+
+func _zoom_at(screen_pos: Vector2, factor: float) -> void:
+	var before := _to_world(screen_pos)
+	var z := clampf(_camera.zoom.x * factor, MIN_ZOOM, MAX_ZOOM)
+	_camera.zoom = Vector2(z, z)
+	_camera.force_update_scroll()
+	_camera.position += before - _to_world(screen_pos)
+	_clamp_camera()
+
+
+func _reset_camera() -> void:
+	_camera.zoom = Vector2.ONE
+	_camera.position = _view.world_rect().get_center()
+	_clamp_camera()
+
+
+func _clamp_camera() -> void:
+	var rect: Rect2 = _view.world_rect()
+	var half := get_viewport_rect().size * 0.5 / _camera.zoom
+	var lo := rect.position + half
+	var hi := rect.end - half
+	_camera.position.x = rect.get_center().x if lo.x > hi.x else clampf(_camera.position.x, lo.x, hi.x)
+	_camera.position.y = rect.get_center().y if lo.y > hi.y else clampf(_camera.position.y, lo.y, hi.y)
+	_camera.force_update_scroll()
+
+
 func _on_ticked(tick: int) -> void:
-	_label.text = "%s\nTick %d · x%s · semilla %d%s" % [
+	_label.text = "%s\nTick %d · %s · semilla %d" % [
 		SimTime.format(tick),
 		tick,
-		Simulation.clock.time_scale,
+		"PAUSA" if Simulation.clock.paused else "x%s" % Simulation.clock.time_scale,
 		Simulation.random.world_seed,
-		" · PAUSA" if Simulation.clock.paused else "",
 	]

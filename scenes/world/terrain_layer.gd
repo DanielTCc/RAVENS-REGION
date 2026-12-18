@@ -5,6 +5,7 @@ extends Node2D
 
 const TILESET_PATH := "res://assets/tilesets/terrain.png"
 const VARIANTS := 4
+const TREE_PATH := "res://assets/sprites/props/tree.png"
 
 var grid: WorldGrid:
 	set(value):
@@ -12,11 +13,14 @@ var grid: WorldGrid:
 		queue_redraw()
 
 var _atlas: Texture2D
+var _tree: Texture2D
 
 
 func _ready() -> void:
 	if ResourceLoader.exists(TILESET_PATH):
 		_atlas = load(TILESET_PATH)
+	if ResourceLoader.exists(TREE_PATH):
+		_tree = load(TREE_PATH)
 
 
 func _draw() -> void:
@@ -33,6 +37,21 @@ func _draw() -> void:
 				draw_texture_rect_region(_atlas, rect, Rect2(Vector2(variant, t.atlas_row) * size, size))
 			else:
 				draw_rect(rect, t.color.lightened(0.04 * _variant(cell)))
+	_draw_trees()
+
+
+## Árboles decorativos en parte del bosque (no afectan la simulación).
+func _draw_trees() -> void:
+	if _tree == null:
+		return
+	for y in grid.height:
+		for x in grid.width:
+			if grid.get_terrain(Vector2i(x, y)).id != &"forest_floor":
+				continue
+			if absi((x * 92837111) ^ (y * 689287499)) % 5 != 0:
+				continue
+			var base := grid.cell_to_world(Vector2i(x, y)) + Vector2(0, grid.cell_size * 0.5)
+			draw_texture(_tree, base - Vector2(16, 32))
 
 
 ## Variante estable por celda (no consume RNG de la simulación).
