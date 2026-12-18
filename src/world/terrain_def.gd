@@ -9,6 +9,8 @@ extends Resource
 ## Costo relativo de atravesar la celda (1 = normal). Lo usa la navegación y
 ## divide la velocidad de movimiento.
 @export_range(0.1, 20.0, 0.1) var move_cost: float = 1.0
+## Multiplicador del radio de percepción de quien está en la celda (bosque < 1).
+@export_range(0.0, 2.0, 0.05) var visibility: float = 1.0
 ## Fila del atlas assets/tilesets/terrain.png (4 variantes por fila).
 @export var atlas_row: int = 0
 ## Color de respaldo cuando no hay tileset.

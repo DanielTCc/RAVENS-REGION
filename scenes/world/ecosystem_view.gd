@@ -91,6 +91,8 @@ func _draw() -> void:
 	if ecosystem == null:
 		return
 	for crow in ecosystem.crows:
+		if crow.alive and crow.perception_radius > 0.0:
+			draw_arc(crow.position, crow.perception_radius, 0.0, TAU, 48, Color(1, 1, 1, 0.18), 1.0)
 		if crow.alive and not crow.path.is_empty():
 			var pts := PackedVector2Array([crow.position])
 			pts.append_array(crow.path)

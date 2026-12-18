@@ -7,5 +7,6 @@ script = ExtResource("1_netcq")
 id = &"forest_floor"
 display_name = "Suelo de bosque"
 move_cost = 1.6
+visibility = 0.6
 atlas_row = 1
 color = Color(0.24313726, 0.41960785, 0.20392157, 1)

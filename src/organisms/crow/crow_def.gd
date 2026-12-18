@@ -4,6 +4,7 @@ extends Resource
 
 @export var species_id: StringName = &"crow"
 @export var needs: Array[NeedDef] = []
+@export var perception: PerceptionDef
 ## Necesidad que se recupera descansando.
 @export var rest_need: StringName = &"energy"
 ## Puntos de energía recuperados por tick al descansar.

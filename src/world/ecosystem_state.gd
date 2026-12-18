@@ -81,6 +81,16 @@ func find_nearest_source(need_id: StringName, from: Vector2) -> ResourceSource:
 	return best
 
 
+## Fuentes cuyo centro está a distancia <= [param radius], en orden de id.
+func sources_in_radius(pos: Vector2, radius: float) -> Array[ResourceSource]:
+	var out: Array[ResourceSource] = []
+	var r2 := radius * radius
+	for source in sources:
+		if source.position.distance_squared_to(pos) <= r2:
+			out.append(source)
+	return out
+
+
 func living_crows() -> Array[CrowState]:
 	var out: Array[CrowState] = []
 	for crow in crows:

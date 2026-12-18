@@ -1,7 +1,8 @@
-[gd_resource type="Resource" script_class="CrowDef" load_steps=4 format=3]
+[gd_resource type="Resource" script_class="CrowDef" format=3]
 
 [ext_resource type="Script" path="res://src/organisms/crow/crow_def.gd" id="1_crow"]
 [ext_resource type="Script" path="res://src/organisms/need_def.gd" id="2_need"]
+[ext_resource type="Script" path="res://src/organisms/perception/perception_def.gd" id="3_perception"]
 
 [sub_resource type="Resource" id="need_hunger"]
 script = ExtResource("2_need")
@@ -30,10 +31,17 @@ decay_per_tick = 0.04
 urgent_threshold = 25.0
 satisfied_threshold = 95.0
 
+[sub_resource type="Resource" id="perception"]
+script = ExtResource("3_perception")
+radius = 96.0
+night_multiplier = 0.45
+interval_ticks = 1
+
 [resource]
 script = ExtResource("1_crow")
 species_id = &"crow"
 needs = Array[ExtResource("2_need")]([SubResource("need_hunger"), SubResource("need_thirst"), SubResource("need_energy")])
+perception = SubResource("perception")
 rest_need = &"energy"
 rest_recovery_per_tick = 0.6
 move_speed = 2.0
