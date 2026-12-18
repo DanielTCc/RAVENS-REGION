@@ -73,3 +73,11 @@ func _random_point(rng: RandomNumberGenerator) -> Vector2:
 	return Vector2(
 		rng.randf_range(area.position.x, area.end.x),
 		rng.randf_range(area.position.y, area.end.y))
+
+
+## Definición de recurso con ese id entre las que usa este mundo, o null.
+func resource_def(id: StringName) -> ResourceDef:
+	for def in [food_def, water_def]:
+		if def != null and def.id == id:
+			return def
+	return null

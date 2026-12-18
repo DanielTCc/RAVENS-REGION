@@ -18,6 +18,8 @@ const DEFAULT_SEED := 20261218
 
 var clock := SimClock.new()
 var random := SimRng.new()
+## Partida cargada que la vista del mundo todavía no tomó (ver [method take_pending_save]).
+var _pending_save: Dictionary = {}
 
 
 func _ready() -> void:
@@ -27,9 +29,28 @@ func _ready() -> void:
 
 ## (Re)inicia el mundo con una semilla. Reinicia el reloj a tick 0.
 func start(world_seed: int) -> void:
+	_pending_save = {}
 	clock = SimClock.new()
 	random = SimRng.new(world_seed)
 	world_started.emit(world_seed)
+
+
+## Retoma una partida leída con [method SaveGame.parse]: restaura el reloj y
+## los flujos aleatorios y deja el mundo para que la vista lo reconstruya.
+func load_game(save_data: Dictionary) -> void:
+	var state := SaveGame.simulation_state(save_data)
+	clock = SimClock.new()
+	random = SimRng.new()
+	set_state(state)
+	_pending_save = save_data
+	world_started.emit(random.world_seed)
+
+
+## Devuelve la partida pendiente de reconstruir (vacía si no hay) y la olvida.
+func take_pending_save() -> Dictionary:
+	var data := _pending_save
+	_pending_save = {}
+	return data
 
 
 func _process(delta: float) -> void:

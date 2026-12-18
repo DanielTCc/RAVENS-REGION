@@ -182,3 +182,44 @@ func to_dict() -> Dictionary:
 		"sources": sources.map(func(s): return s.to_dict()),
 		"events": events.duplicate(true),
 	}
+
+
+## Reconstruye un ecosistema guardado con [method to_dict]. Las definiciones
+## (especie, recursos, terrenos) salen de [param setup]: el archivo solo guarda
+## sus ids, así los datos del juego pueden ajustarse sin romper partidas.
+static func from_dict(data: Dictionary, setup: EcosystemSetup) -> EcosystemState:
+	var eco := EcosystemState.new()
+	eco.seed = String(str(data.get("seed", 0))).to_int()
+	eco.current_tick = int(data.get("current_tick", 0))
+	eco._next_id = int(data.get("next_id", 1))
+	var grid_data: Dictionary = data.get("grid", {})
+	if not grid_data.is_empty() and setup.world_gen != null:
+		var g := WorldGrid.new(int(grid_data.get("width", 0)), int(grid_data.get("height", 0)),
+				int(grid_data.get("cell_size", 16)), setup.world_gen.terrains)
+		g.load_dict(grid_data)
+		eco.set_grid(g)
+	for s in data.get("sources", []):
+		var def := setup.resource_def(StringName(s.get("def", "")))
+		if def == null:
+			push_warning("Fuente con recurso desconocido '%s': se omite." % s.get("def", ""))
+			continue
+		var src := ResourceSource.new(int(s.get("id", 0)), def)
+		src.load_dict(s)
+		eco.sources.append(src)
+	for c in data.get("crows", []):
+		var crow := CrowState.new(int(c.get("id", 0)), setup.crow_def)
+		crow.load_dict(c)
+		eco.crows.append(crow)
+	for e in data.get("events", []):
+		eco.events.append(_integral_numbers(e))
+	return eco
+
+
+## JSON lee todos los números como float; devuelve a int los que son enteros
+## (ticks, ids) para que el resto del código los trate igual que antes de guardar.
+static func _integral_numbers(e: Dictionary) -> Dictionary:
+	var out := {}
+	for k in e:
+		var v = e[k]
+		out[k] = int(v) if v is float and v == floorf(v) and absf(v) < 9.0e15 else v
+	return out
