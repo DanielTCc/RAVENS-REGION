@@ -11,15 +11,6 @@ const ACTION_LABELS := {
 	CrowState.Action.DEAD: "muerto",
 	CrowState.Action.EXPLORING: "explorando",
 }
-const INTENT_LABELS := {
-	&"seek_hunger": "buscar comida",
-	&"seek_thirst": "buscar agua",
-	&"rest": "descansar",
-	&"sleep": "dormir",
-	&"explore": "explorar",
-	&"idle": "nada",
-	&"": "-",
-}
 const FOOD_COLOR := Color("4f8a3c")
 const WATER_COLOR := Color("3b6fb6")
 const EMPTY_COLOR := Color("6b5b4b")
@@ -168,12 +159,8 @@ func world_rect() -> Rect2:
 
 func _on_event(event: Dictionary) -> void:
 	match event.type:
-		"crow_died":
-			print("[tick %d] %s murió por %s tras %d ticks" % [
-				event.tick, event.name, event.cause, event.age_ticks])
-		"source_discovered":
-			print("[tick %d] cuervo %d descubrió %s en (%d, %d)" % [
-				event.tick, event.crow, event.kind, event.x, event.y])
+		"crow_died", "source_discovered":
+			print("[%s] %s" % [SimTime.format(event.tick), HistoryText.describe(event, ecosystem)])
 
 
 func _refresh() -> void:
@@ -197,7 +184,8 @@ func _refresh() -> void:
 	else:
 		shown = [selected_crow]
 	if selected_source != null:
-		lines.append("%s · %d/%d · %s" % [String(selected_source.def.id), selected_source.amount, selected_source.def.capacity,
+		var sname: String = selected_source.def.display_name if selected_source.def.display_name != "" else String(selected_source.def.id)
+		lines.append("%s #%d · %d/%d · %s" % [sname, selected_source.id, selected_source.amount, selected_source.def.capacity,
 				"en enfriamiento" if selected_source.cooldown_left > 0 else ("vacía" if selected_source.is_empty() else "disponible")])
 	var alive_count := ecosystem.living_crows().size()
 	if ecosystem.crows.size() > 1:
@@ -205,14 +193,14 @@ func _refresh() -> void:
 	for crow in shown:
 		if crow.alive:
 			lines.append("%s · %s (%s) · hambre %d · sed %d · energía %d · recuerda %d" % [
-				crow.name, INTENT_LABELS.get(crow.intent, String(crow.intent)), ACTION_LABELS[crow.action],
+				crow.name, HistoryText.intent_name(crow.intent), ACTION_LABELS[crow.action],
 				crow.needs.get_value(&"hunger"),
 				crow.needs.get_value(&"thirst"),
 				crow.needs.get_value(&"energy"),
 				crow.memory.entries.size()])
 			lines.append("  " + _scores_text(crow.last_scores))
 		else:
-			lines.append("%s · murió por %s (tick %d)" % [crow.name, crow.death_cause, crow.death_tick])
+			lines.append("%s · murió de %s (%s)" % [crow.name, HistoryText.need_name(crow.death_cause), SimTime.format(crow.death_tick)])
 	status_label.text = "\n".join(lines)
 	status_label.size = Vector2.ZERO
 	status_label.position.y = get_viewport_rect().size.y - status_label.get_combined_minimum_size().y - 2
@@ -223,7 +211,7 @@ static func _scores_text(scores: Dictionary) -> String:
 	ids.sort_custom(func(a, b): return scores[a] > scores[b])
 	var parts: PackedStringArray = []
 	for id in ids.slice(0, 4):
-		parts.append("%s %.2f" % [INTENT_LABELS.get(id, String(id)), scores[id]])
+		parts.append("%s %.2f" % [HistoryText.intent_name(id), scores[id]])
 	return " · ".join(parts)
 
 

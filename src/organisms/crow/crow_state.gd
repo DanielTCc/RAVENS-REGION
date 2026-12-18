@@ -50,6 +50,14 @@ var perception_radius: float = 0.0
 ## Puntajes de la última decisión, para depurar y mostrar (no se persisten).
 var last_scores: Dictionary = {}
 
+## Estadísticas de vida (para la historia). Claves: meals, drinks,
+## discovered, found_empty, distance, decisions.
+var stats := {"meals": 0, "drinks": 0, "discovered": 0, "found_empty": 0, "distance": 0.0, "decisions": 0}
+## Lo consumido en la comida o bebida en curso y de qué fuente.
+var _session_gain := 0.0
+var _session_source := -1
+var _session_need: StringName = &""
+
 var alive: bool = true
 var death_cause: StringName = &""
 var death_tick: int = -1
@@ -72,7 +80,10 @@ func tick(world, tick_index: int) -> bool:
 	needs.decay()
 	perceive(world, tick_index)
 	_decide(world, tick_index)
+	var was_consuming := action == Action.CONSUMING
 	var status := _run_behavior(world, tick_index)
+	if was_consuming and action != Action.CONSUMING:
+		_end_meal(world)
 	if status != Status.RUNNING:
 		_end_intent()
 	var cause := needs.depleted_need()
@@ -95,6 +106,7 @@ func perceive(world, tick_index: int) -> void:
 	var changes := memory.update_from_perception(perceived, position, perception_radius, tick_index)
 	memory.mark_seen_area(position, perception_radius, world.cell_size(), tick_index)
 	for source_id in changes.discovered:
+		stats.discovered += 1
 		var e: Dictionary = memory.entries[source_id]
 		world.log_event(&"source_discovered", {
 			"crow": id, "source": source_id, "kind": String(e.kind),
@@ -145,9 +157,24 @@ func _start_intent(world, intent_id: StringName, behavior_id: StringName, param:
 	intent_since = tick_index
 	clear_path()
 	if previous != intent_id and behavior_id != BEHAVIOR_IDLE:
+		stats.decisions += 1
 		world.log_event(&"decision", {
 			"crow": id, "intent": String(intent_id), "from": String(previous),
 			"score": snappedf(score, 0.001)})
+
+
+## Cierra la comida o bebida en curso y la registra.
+func _end_meal(world) -> void:
+	if _session_source != -1 and _session_gain > 0.0:
+		if _session_need == &"thirst":
+			stats.drinks += 1
+		else:
+			stats.meals += 1
+		world.log_event(&"fed", {"crow": id, "need": String(_session_need), "source": _session_source,
+				"gain": snappedf(_session_gain, 0.1), "value": snappedf(needs.get_value(_session_need), 0.1)})
+	_session_gain = 0.0
+	_session_source = -1
+	_session_need = &""
 
 
 func _end_intent() -> void:
@@ -203,12 +230,19 @@ func _seek_resource(world, tick_index: int) -> Status:
 	var source: ResourceSource = world.get_source(target_source_id)
 	if source == null or source.is_empty():
 		action = Action.IDLE
-		world.log_event(&"found_empty_source", {"crow": id, "source": target_source_id})
+		stats.found_empty += 1
+		world.log_event(&"found_empty_source", {"crow": id, "source": target_source_id,
+				"kind": String(entry.kind), "x": entry.position.x, "y": entry.position.y})
 		target_source_id = -1
 		return Status.RUNNING
+	if action != Action.CONSUMING or _session_source != source.id:
+		_end_meal(world)
+		_session_source = source.id
+		_session_need = need
 	action = Action.CONSUMING
 	var taken: float = source.consume(def.intake_per_tick)
 	needs.change(need, taken * source.def.nutrition_per_unit)
+	_session_gain += taken * source.def.nutrition_per_unit
 	entry.amount = source.amount
 	entry.seen_tick = tick_index
 	if source.is_empty():
@@ -269,6 +303,7 @@ func travel_to(world, target: Vector2) -> bool:
 			path_goal = Vector2.INF
 			return false
 	var cost: float = world.move_cost_at(position)
+	var start := position
 	var budget := def.move_speed / cost
 	while budget > 0.0 and not path.is_empty():
 		var waypoint := path[0]
@@ -281,6 +316,7 @@ func travel_to(world, target: Vector2) -> bool:
 			position = position.move_toward(waypoint, budget)
 			budget = 0.0
 	needs.change(def.rest_need, -def.move_energy_cost_per_tick * cost)
+	stats.distance += start.distance_to(position)
 	return true
 
 
@@ -292,6 +328,7 @@ func clear_path() -> void:
 # --- Muerte y persistencia -------------------------------------------------
 
 func _die(world, cause: StringName, tick_index: int) -> void:
+	_end_meal(world)
 	alive = false
 	action = Action.DEAD
 	death_cause = cause
@@ -328,6 +365,7 @@ func to_dict() -> Dictionary:
 		"age_ticks": age_ticks,
 		"needs": needs.to_dict(),
 		"memory": memory.to_dict(),
+		"stats": stats.duplicate(),
 		# Como texto: JSON guarda números como float y perdería precisión.
 		"rng_seed": str(rng.seed),
 		"rng_state": str(rng.state),
@@ -354,6 +392,10 @@ func load_dict(data: Dictionary) -> void:
 	age_ticks = int(data.get("age_ticks", 0))
 	needs.load_dict(data.get("needs", {}))
 	memory.load_dict(data.get("memory", {}))
+	var st: Dictionary = data.get("stats", {})
+	for k in stats:
+		if st.has(k):
+			stats[k] = float(st[k]) if k == "distance" else int(st[k])
 	rng.seed = String(str(data.get("rng_seed", rng.seed))).to_int()
 	rng.state = String(str(data.get("rng_state", rng.state))).to_int()
 	clear_path()

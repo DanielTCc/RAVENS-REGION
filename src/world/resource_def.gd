@@ -3,6 +3,8 @@ extends Resource
 ## Definición (datos) de una fuente de recursos del mundo: arbusto, charca, etc.
 
 @export var id: StringName = &""
+## Nombre que ve el jugador.
+@export var display_name: String = ""
 ## Necesidad que satisface este recurso (por ejemplo &"hunger" o &"thirst").
 @export var satisfies: StringName = &""
 @export var capacity: float = 100.0
