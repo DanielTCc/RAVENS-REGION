@@ -24,6 +24,9 @@ var target_source_id: int = -1
 ## Camino actual (puntos de mundo) y destino para el que se calculó.
 var path: PackedVector2Array = PackedVector2Array()
 var path_goal: Vector2 = Vector2.INF
+## Observaciones del último escaneo de percepción (no se persisten).
+var perceived: Array[Dictionary] = []
+var perception_radius: float = 0.0
 var alive: bool = true
 var death_cause: StringName = &""
 var death_tick: int = -1
@@ -44,6 +47,7 @@ func tick(world, tick_index: int) -> bool:
 		return false
 	age_ticks += 1
 	needs.decay()
+	perceive(world, tick_index)
 	_choose_action(world)
 	_perform_action(world)
 	var cause := needs.depleted_need()
@@ -51,6 +55,16 @@ func tick(world, tick_index: int) -> bool:
 		_die(world, cause, tick_index)
 		return false
 	return true
+
+
+## Escanea el entorno según la percepción de la especie.
+func perceive(world, tick_index: int) -> void:
+	if def.perception == null:
+		return
+	if def.perception.interval_ticks > 1 and tick_index % def.perception.interval_ticks != 0:
+		return
+	perception_radius = Perception.effective_radius(def.perception, world, position, tick_index)
+	perceived = Perception.scan(world, position, perception_radius, tick_index)
 
 
 func _choose_action(world) -> void:
