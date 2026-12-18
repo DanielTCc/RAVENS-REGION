@@ -34,7 +34,10 @@ func _build() -> void:
 	if logo_tex != null:
 		var logo := TextureRect.new()
 		logo.texture = logo_tex
-		logo.position = Vector2((640 - logo_tex.get_width()) / 2.0, 70 - logo_tex.get_height() / 2.0)
+		# Escala entera x2 para que tenga presencia sin perder el pixel art.
+		logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		logo.size = logo_tex.get_size() * 2.0
+		logo.position = Vector2((640 - logo.size.x) / 2.0, 60 - logo.size.y / 2.0)
 		add_child(logo)
 	else:
 		var title := UiTheme.plain_label("Ravens Region", 28)
