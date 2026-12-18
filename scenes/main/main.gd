@@ -52,6 +52,12 @@ var follow_selected := true:
 var _speed_icons: Texture2D
 var _tool_icons: Texture2D
 var _hud_icons: Texture2D
+var _weather_icons: Texture2D
+var _season_icons: Texture2D
+## Íconos de estación y clima junto a la fecha.
+var _climate_icons: HBoxContainer
+var _season_rect: TextureRect
+var _weather_rect: TextureRect
 var _history: PanelContainer
 var _pause_menu: Control
 var _follow_btn: Button
@@ -80,6 +86,8 @@ func _load_atlases() -> void:
 	_speed_icons = UiTheme.load_ui("speed_icons.png")
 	_tool_icons = UiTheme.load_ui("tool_icons.png")
 	_hud_icons = UiTheme.load_ui("hud_icons.png")
+	_weather_icons = UiTheme.load_ui("weather_icons.png")
+	_season_icons = UiTheme.load_ui("season_icons.png")
 
 
 static func _icon(atlas: Texture2D, index: int) -> Texture2D:
@@ -90,6 +98,7 @@ func _build_ui() -> void:
 	_load_atlases()
 	for label in [_label, $HUD/CrowLabel]:
 		label.add_theme_stylebox_override("normal", _theme.get_stylebox("normal", "Label"))
+	_build_climate_icons()
 	var speed_box := HBoxContainer.new()
 	speed_box.add_theme_constant_override("separation", 1)
 	speed_box.anchor_left = 1.0
@@ -445,8 +454,36 @@ func _on_ticked(tick: int) -> void:
 		Simulation.random.world_seed,
 	]
 	_label.size = Vector2.ZERO  # el panel se ajusta al texto
+	_update_climate_icons(tick, eco)
 	if _hint != null:
 		var bottom := _label.position.y + _label.get_combined_minimum_size().y
 		_hint.position.y = bottom + 2
 		if _history != null:
 			_history.position.y = bottom + 14
+
+
+func _build_climate_icons() -> void:
+	if _weather_icons == null and _season_icons == null:
+		return
+	_climate_icons = HBoxContainer.new()
+	_climate_icons.add_theme_constant_override("separation", 2)
+	_climate_icons.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_season_rect = TextureRect.new()
+	_weather_rect = TextureRect.new()
+	for r: TextureRect in [_season_rect, _weather_rect]:
+		r.custom_minimum_size = Vector2(12, 12)
+		r.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_climate_icons.add_child(r)
+	_label.get_parent().add_child(_climate_icons)
+
+
+func _update_climate_icons(tick: int, eco: EcosystemState) -> void:
+	if _climate_icons == null:
+		return
+	_season_rect.texture = _icon(_season_icons, SimTime.season(tick))
+	var w: WeatherDef = eco.climate.weather_def() if eco != null and eco.climate != null else null
+	_weather_rect.texture = _icon(_weather_icons, w.icon_index) if w != null else null
+	_weather_rect.visible = _weather_rect.texture != null
+	_climate_icons.position = Vector2(_label.position.x + _label.get_combined_minimum_size().x + 2,
+			_label.position.y + 2)
