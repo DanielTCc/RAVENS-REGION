@@ -45,6 +45,9 @@ const CROW_ROWS := {  # Action -> [fila, cuadros]
 ## Arbusto: 3 cuadros de 16x16 (lleno, a medias, vacío).
 const BUSH_SHEET := "res://assets/sprites/resources/berry_bush.png"
 const ANIM_MS_PER_FRAME := 160
+## Marcadores de 16x16: selección, celda válida, celda inválida, recuerdo.
+const MARKERS := "res://assets/sprites/ui/markers.png"
+enum Marker { SELECT, VALID, INVALID, MEMORY }
 
 @export var setup: EcosystemSetup = preload("res://data/worlds/prototype.tres")
 @export var status_label: Label
@@ -56,6 +59,7 @@ var _terrain: Node2D
 var _daylight: CanvasModulate
 var _crow_tex: Texture2D
 var _bush_tex: Texture2D
+var _markers: Texture2D
 var _facing := {}  # crow id -> 1 (derecha) / -1 (izquierda)
 var _last_pos := {}
 ## Posición de cada cuervo antes del último tick, para interpolar el dibujo.
@@ -72,6 +76,7 @@ var preview_ok := false
 func _ready() -> void:
 	_crow_tex = _load_optional(CROW_SHEET)
 	_bush_tex = _load_optional(BUSH_SHEET)
+	_markers = _load_optional(MARKERS)
 	_terrain = TerrainLayer.new()
 	_terrain.show_behind_parent = true
 	add_child(_terrain)
@@ -209,7 +214,7 @@ func _refresh() -> void:
 		else:
 			lines.append("%s · murió por %s (tick %d)" % [crow.name, crow.death_cause, crow.death_tick])
 	status_label.text = "\n".join(lines)
-	status_label.size.y = 0
+	status_label.size = Vector2.ZERO
 	status_label.position.y = get_viewport_rect().size.y - status_label.get_combined_minimum_size().y - 2
 
 
@@ -244,13 +249,28 @@ func _draw() -> void:
 	for crow in ecosystem.crows:
 		_draw_crow(crow)
 	if selected_crow != null:
-		draw_arc(draw_position(selected_crow) + Vector2(0, -6), 11.0, 0.0, TAU, 24, Color(1, 0.9, 0.3, 0.9), 1.0)
+		_draw_selection(draw_position(selected_crow) + Vector2(0, -6))
 	if selected_source != null and ecosystem.sources.has(selected_source):
-		draw_arc(selected_source.position, 10.0, 0.0, TAU, 24, Color(1, 0.9, 0.3, 0.9), 1.0)
+		_draw_selection(selected_source.position)
 	if preview_pos != Vector2.INF:
-		var cs := float(ecosystem.cell_size())
-		var col := Color(1, 1, 1, 0.5) if preview_ok else Color(1, 0.2, 0.2, 0.5)
-		draw_rect(Rect2(preview_pos - Vector2(cs, cs) * 0.5, Vector2(cs, cs)), col, false, 1.0)
+		if _markers != null:
+			_draw_marker(Marker.VALID if preview_ok else Marker.INVALID, preview_pos)
+		else:
+			var cs := float(ecosystem.cell_size())
+			var col := Color(1, 1, 1, 0.5) if preview_ok else Color(1, 0.2, 0.2, 0.5)
+			draw_rect(Rect2(preview_pos - Vector2(cs, cs) * 0.5, Vector2(cs, cs)), col, false, 1.0)
+
+
+func _draw_marker(marker: Marker, center: Vector2, tint := Color.WHITE) -> void:
+	draw_texture_rect_region(_markers, Rect2(center.round() - Vector2(8, 8), Vector2(16, 16)),
+			Rect2(int(marker) * 16, 0, 16, 16), tint)
+
+
+func _draw_selection(center: Vector2) -> void:
+	if _markers != null:
+		_draw_marker(Marker.SELECT, center)
+	else:
+		draw_arc(center, 11.0, 0.0, TAU, 24, Color(1, 0.9, 0.3, 0.9), 1.0)
 
 
 func _draw_source(source: ResourceSource) -> void:
@@ -281,6 +301,9 @@ func _draw_debug() -> void:
 			var c := (FOOD_COLOR if entry.kind == &"hunger" else WATER_COLOR).lightened(0.5)
 			c.a = 0.25 + 0.75 * rel
 			var p: Vector2 = entry.position + Vector2(0, -11)
+			if _markers != null:
+				_draw_marker(Marker.MEMORY, p, Color(1, 1, 1, 0.25 + 0.75 * rel))
+				continue
 			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -3), p + Vector2(3, 0), p + Vector2(0, 3), p + Vector2(-3, 0)]), c)
 		if crow.perception_radius > 0.0:
 			draw_arc(at, crow.perception_radius, 0.0, TAU, 48, Color(1, 1, 1, 0.18), 1.0)
