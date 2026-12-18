@@ -9,6 +9,23 @@ const ICON_SIZE := 12
 enum HudIcon { MENU, HISTORY, FOLLOW, CLOSE }
 
 static var _cached: Theme
+## -1: automático (táctil en Android); 0 o 1 lo fuerza (pruebas y capturas).
+static var force_touch := -1
+
+
+## Interfaz táctil: botones y letras más grandes para tocar con el dedo.
+static func touch() -> bool:
+	return OS.has_feature("mobile") if force_touch < 0 else force_touch == 1
+
+
+## Tamaño de letra ajustado a la interfaz táctil.
+static func fs(size: int) -> int:
+	return size + 2 if touch() else size
+
+
+## Lado de los botones de ícono (en táctil el ícono de 12 px se dibuja a x2).
+static func icon_button_size() -> int:
+	return 30 if touch() else 20
 
 
 static func load_ui(file: String) -> Texture2D:
@@ -38,7 +55,7 @@ static func get_theme() -> Theme:
 
 static func _build() -> Theme:
 	var theme := Theme.new()
-	theme.default_font_size = 10
+	theme.default_font_size = fs(10)
 	var button_tex := load_ui("button.png")
 	var states := {"normal": 0, "hover": 1, "pressed": 2, "hover_pressed": 2}
 	for state in states:
@@ -105,8 +122,8 @@ static func menu_button(text: String) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(150, 22)
-	b.add_theme_font_size_override("font_size", 12)
+	b.custom_minimum_size = Vector2(180, 30) if touch() else Vector2(150, 22)
+	b.add_theme_font_size_override("font_size", fs(12))
 	return b
 
 
@@ -114,7 +131,7 @@ static func menu_button(text: String) -> Button:
 static func plain_label(text: String, size := 10) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", fs(size))
 	l.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 	return l
 

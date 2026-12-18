@@ -26,14 +26,14 @@ func _init() -> void:
 	box.add_child(header)
 	_title = Label.new()
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_title.add_theme_font_size_override("font_size", 11)
+	_title.add_theme_font_size_override("font_size", UiTheme.fs(11))
 	_title.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 	header.add_child(_title)
 	_filter = CheckBox.new()
 	_filter.text = "Solo lo importante"
 	_filter.button_pressed = important_only
 	_filter.focus_mode = Control.FOCUS_NONE
-	_filter.add_theme_font_size_override("font_size", 9)
+	_filter.add_theme_font_size_override("font_size", UiTheme.fs(9))
 	_filter.toggled.connect(func(on): important_only = on; refresh(true))
 	header.add_child(_filter)
 	var close := Button.new()
@@ -41,12 +41,12 @@ func _init() -> void:
 	close.text = "X"
 	close.tooltip_text = "Cerrar"
 	close.focus_mode = Control.FOCUS_NONE
-	close.custom_minimum_size = Vector2(18, 18)
+	close.custom_minimum_size = Vector2.ONE * (UiTheme.icon_button_size() if UiTheme.touch() else 18)
 	close.pressed.connect(func(): hide(); closed.emit())
 	header.add_child(close)
 	_summary = Label.new()
 	_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_summary.add_theme_font_size_override("font_size", 9)
+	_summary.add_theme_font_size_override("font_size", UiTheme.fs(9))
 	_summary.add_theme_color_override("font_color", Color(0.85, 0.85, 0.75))
 	_summary.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 	box.add_child(_summary)
@@ -55,7 +55,7 @@ func _init() -> void:
 	_list.scroll_active = true
 	_list.custom_minimum_size = Vector2(0, 60)
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_list.add_theme_font_size_override("normal_font_size", 9)
+	_list.add_theme_font_size_override("normal_font_size", UiTheme.fs(9))
 	box.add_child(_list)
 
 
@@ -69,6 +69,7 @@ func set_close_icon(icon: Texture2D) -> void:
 	var b: Button = find_child("Cerrar", true, false)
 	b.text = ""
 	b.icon = icon
+	b.expand_icon = UiTheme.touch()
 
 
 func show_for(target: CrowState) -> void:

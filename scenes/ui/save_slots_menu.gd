@@ -63,8 +63,9 @@ func refresh() -> void:
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.custom_minimum_size = Vector2(minf(300, get_viewport_rect().size.x - 70), 30)
-		b.add_theme_font_size_override("font_size", 9)
+		var bs := UiTheme.icon_button_size()
+		b.custom_minimum_size = Vector2(minf(300, get_viewport_rect().size.x - bs - 40), maxf(30, bs))
+		b.add_theme_font_size_override("font_size", UiTheme.fs(9))
 		b.icon = UiTheme.icon(_icons, SaveIcon.SAVE if mode == Mode.SAVE else SaveIcon.LOAD)
 		b.text = "Ranura %d · %s" % [i + 1, info.text]
 		b.disabled = mode == Mode.LOAD and not info.ok
@@ -72,8 +73,9 @@ func refresh() -> void:
 		row.add_child(b)
 		var del := Button.new()
 		del.focus_mode = Control.FOCUS_NONE
-		del.custom_minimum_size = Vector2(30, 30)
+		del.custom_minimum_size = Vector2(bs, maxf(30, bs))
 		del.icon = UiTheme.icon(_icons, SaveIcon.DELETE)
+		del.expand_icon = UiTheme.touch()
 		del.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		if del.icon == null:
 			del.text = "X"

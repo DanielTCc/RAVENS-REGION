@@ -22,6 +22,7 @@ config/icon="res://assets/icons/icon.png"
 
 Simulation="*res://src/core/simulation.gd"
 Settings="*res://src/core/settings.gd"
+Screen="*res://src/core/screen.gd"
 
 [display]
 
@@ -32,7 +33,7 @@ window/size/window_height_override=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/stretch/scale_mode="integer"
-window/handheld/orientation=4
+window/handheld/orientation=6
 
 [rendering]
 

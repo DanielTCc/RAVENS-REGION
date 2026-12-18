@@ -26,6 +26,8 @@ const PauseMenu := preload("res://scenes/ui/pause_menu.gd")
 const TITLE_SCENE := "res://scenes/menu/title_screen.tscn"
 const HistoryPanel := preload("res://scenes/ui/history_panel.gd")
 const MAX_ZOOM := 4.0
+## Líneas reservadas para el estado del cuervo en vertical.
+const PORTRAIT_STATUS_LINES := 4
 const DRAG_THRESHOLD := 4.0
 
 @onready var _label: Label = $HUD/TimeLabel
@@ -64,11 +66,14 @@ var _speed_before_menu := 1
 var _top_box: HBoxContainer
 var _speed_box: HBoxContainer
 var _tool_box: BoxContainer
+var _top_bar: Panel
+var _bottom_bar: Panel
 ## Franjas de pantalla tapadas por la interfaz (arriba, abajo): el mapa se
 ## encuadra en el espacio libre entre ellas.
 var _insets := Vector2.ZERO
 var _min_zoom := 1.0
 var _max_zoom := MAX_ZOOM
+var _portrait := false
 var _last_label_h := -1.0
 
 
@@ -111,7 +116,10 @@ func _build_ui() -> void:
 	_build_climate_icons()
 	var crow_label: Label = $HUD/CrowLabel
 	for label: Label in [_label, crow_label]:
-		label.add_theme_font_size_override("font_size", 10)
+		label.add_theme_font_size_override("font_size", UiTheme.fs(10))
+	# Fondos de las franjas de arriba y abajo (solo en vertical).
+	_top_bar = _make_bar()
+	_bottom_bar = _make_bar()
 
 	_top_box = HBoxContainer.new()
 	_top_box.add_theme_constant_override("separation", 1)
@@ -176,7 +184,7 @@ func _build_ui() -> void:
 	_pause_menu.load_requested.connect(load_from_slot)
 
 	_hint = Label.new()
-	_hint.add_theme_font_size_override("font_size", 9)
+	_hint.add_theme_font_size_override("font_size", UiTheme.fs(9))
 	_hint.add_theme_color_override("font_outline_color", Color.BLACK)
 	_hint.add_theme_constant_override("outline_size", 4)
 	_hud.add_child(_hint)
@@ -184,15 +192,27 @@ func _build_ui() -> void:
 	_layout()
 
 
+func _make_bar() -> Panel:
+	var bar := Panel.new()
+	bar.add_theme_stylebox_override("panel", _theme.get_stylebox("panel", "PanelContainer"))
+	bar.mouse_filter = Control.MOUSE_FILTER_STOP
+	bar.hide()
+	_hud.add_child(bar)
+	_hud.move_child(bar, 0)  # detrás de todo lo demás
+	return bar
+
+
 # --- Diseño adaptable --------------------------------------------------------
 
-## Acomoda la interfaz al tamaño de la pantalla: los controles flotan sobre el
-## mapa, pegados a los bordes.
+## Acomoda la interfaz al tamaño y la orientación de la pantalla. En horizontal
+## los controles flotan sobre el mapa; en vertical (teléfono) van en una franja
+## arriba y otra abajo, y el mapa ocupa el espacio entre las dos.
 func _layout() -> void:
 	if _tool_box == null:
 		return
 	var vs := get_viewport_rect().size
-	var bs := 20.0
+	_portrait = vs.y > vs.x
+	var bs := float(UiTheme.icon_button_size())
 	_label.size = Vector2.ZERO
 	_label.position = Vector2(4, 2)
 	var label_h := _label.get_combined_minimum_size().y
@@ -200,15 +220,47 @@ func _layout() -> void:
 	_top_box.reset_size()
 	_top_box.position = Vector2(vs.x - 4 - _top_box.size.x, 2)
 	_speed_box.reset_size()
-	_speed_box.position = Vector2(_top_box.position.x - 6 - _speed_box.size.x, 2)
-	_tool_box.vertical = true
-	_tool_box.reset_size()
-	_tool_box.position = Vector2(vs.x - 4 - _tool_box.size.x, 2 + bs + 4)
 	_hint.visible = Settings.show_hints
-	_hint.position = Vector2(4, label_h + 2)
-	var hist_top := label_h + 14
-	_history.position = Vector2(4, hist_top)
-	_history.size = Vector2(minf(320, _tool_box.position.x - 12), vs.y - hist_top - 44)
+	var hint_h := 0.0
+	if _portrait:
+		_tool_box.vertical = false
+		_tool_box.reset_size()
+		var tools_y := vs.y - 4 - bs
+		_tool_box.position = Vector2(floorf((vs.x - _tool_box.size.x) * 0.5), tools_y)
+		var speed_y := tools_y - 3 - bs
+		_speed_box.position = Vector2(floorf((vs.x - _speed_box.size.x) * 0.5), speed_y)
+		# El texto de ayuda reserva dos líneas para que el mapa no salte al
+		# cambiar de herramienta.
+		_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_hint.position = Vector2(6, label_h + 4)
+		_hint.size = Vector2(vs.x - 12, 0)
+		if _hint.visible:
+			hint_h = _hint.get_line_height() * 2 + 2
+		var top := label_h + 6 + hint_h
+		var crow_label: Label = $HUD/CrowLabel
+		var status_h := crow_label.get_line_height() * PORTRAIT_STATUS_LINES + 8
+		var bottom := vs.y - (speed_y - 4 - status_h) + 2
+		_insets = Vector2(top, bottom)
+		_top_bar.position = Vector2.ZERO
+		_top_bar.size = Vector2(vs.x, top)
+		_bottom_bar.position = Vector2(0, vs.y - bottom)
+		_bottom_bar.size = Vector2(vs.x, bottom)
+		_history.position = Vector2(4, top + 2)
+		_history.size = Vector2(vs.x - 8, vs.y - top - bottom - 4)
+	else:
+		_tool_box.vertical = true
+		_tool_box.reset_size()
+		_tool_box.position = Vector2(vs.x - 4 - _tool_box.size.x, 2 + bs + 4)
+		_speed_box.position = Vector2(_top_box.position.x - 6 - _speed_box.size.x, 2)
+		_hint.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_hint.size = Vector2.ZERO
+		_hint.position = Vector2(4, label_h + 2)
+		_insets = Vector2.ZERO
+		var hist_top := label_h + 14
+		_history.position = Vector2(4, hist_top)
+		_history.size = Vector2(minf(320, _tool_box.position.x - 12), vs.y - hist_top - 44)
+	_top_bar.visible = _portrait
+	_bottom_bar.visible = _portrait
 	_place_status()
 	_update_zoom_limits()
 	_clamp_camera()
@@ -217,8 +269,18 @@ func _layout() -> void:
 ## Coloca el estado del cuervo (su alto cambia con el texto).
 func _place_status() -> void:
 	var crow_label: Label = $HUD/CrowLabel
-	crow_label.size = Vector2.ZERO
-	crow_label.position = Vector2(4, get_viewport_rect().size.y - crow_label.get_combined_minimum_size().y - 2)
+	var vs := get_viewport_rect().size
+	if _portrait:
+		crow_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		crow_label.clip_text = true
+		var h := crow_label.get_line_height() * PORTRAIT_STATUS_LINES + 8
+		crow_label.position = Vector2(4, vs.y - _insets.y + 2)
+		crow_label.size = Vector2(vs.x - 8, h)
+	else:
+		crow_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		crow_label.clip_text = false
+		crow_label.size = Vector2.ZERO
+		crow_label.position = Vector2(4, vs.y - crow_label.get_combined_minimum_size().y - 2)
 
 
 func _apply_settings() -> void:
@@ -296,8 +358,11 @@ func _make_button(text: String, group: ButtonGroup, icon: Texture2D = null) -> B
 	b.toggle_mode = true
 	b.button_group = group
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(20, 20) if icon != null else Vector2(26, 18)
-	b.add_theme_font_size_override("font_size", 10)
+	var bs := UiTheme.icon_button_size()
+	b.custom_minimum_size = Vector2(bs, bs) if icon != null else Vector2(bs + 6, bs - 2)
+	# En táctil el ícono de 12 px llena el botón de 30 (24 px, escala x2 exacta).
+	b.expand_icon = icon != null and UiTheme.touch()
+	b.add_theme_font_size_override("font_size", UiTheme.fs(10))
 	return b
 
 

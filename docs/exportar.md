@@ -76,11 +76,17 @@ conectarlo y pulsar el ícono de Android que aparece arriba a la derecha del edi
 | Paquete | `com.danieltcc.ravensregion` |
 | Versión | 0.1.0 (código 1) |
 | Arquitectura | arm64-v8a (todos los teléfonos actuales) |
-| Orientación | horizontal, gira con el sensor |
+| Orientación | horizontal o vertical, según cómo se sostenga el teléfono |
 | Pantalla | inmersiva (sin barras del sistema) |
 | Permisos | ninguno |
 | Texturas | ETC2/ASTC activado en el proyecto |
 | Botón atrás | abre el menú de pausa (no cierra el juego) |
+
+En el teléfono la interfaz usa botones y letras más grandes para tocar con el
+dedo. En vertical, la fecha y el menú van en una franja arriba, el estado del
+cuervo, la velocidad y las herramientas van en otra franja abajo, y el mapa ocupa
+el espacio del medio. Todo esto vive en la rama `android` (`src/core/screen.gd`
+y `main.gd::_layout()`).
 
 Para cada versión nueva que se publique hay que subir `version/code` en 1 y
 cambiar `version/name`.

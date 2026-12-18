@@ -11,6 +11,8 @@ var _menu: VBoxContainer
 var _options: PanelContainer
 var _slots: PanelContainer
 var _bg: TextureRect
+var _bg_landscape: Texture2D
+var _bg_portrait: Texture2D
 
 
 func _ready() -> void:
@@ -26,9 +28,10 @@ func _build() -> void:
 	_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	add_child(_bg)
-	_bg.texture = UiTheme.load_ui("title_background.png")
-	if _bg.texture == null:
-		_bg.hide()
+	_bg_landscape = UiTheme.load_ui("title_background.png")
+	_bg_portrait = UiTheme.load_ui("title_background_portrait.png")
+	_update_background()
+	resized.connect(_update_background)
 
 	# Todo va en una columna centrada: se acomoda sola en horizontal y en vertical.
 	var column := VBoxContainer.new()
@@ -82,7 +85,7 @@ func _build() -> void:
 	row.add_child(UiTheme.plain_label("Semilla", 10))
 	_seed_edit = LineEdit.new()
 	_seed_edit.placeholder_text = "al azar"
-	_seed_edit.add_theme_font_size_override("font_size", 10)
+	_seed_edit.add_theme_font_size_override("font_size", UiTheme.fs(10))
 	_seed_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_seed_edit.tooltip_text = "Mismo número, mismo mundo. Vacío = uno nuevo al azar."
 	_seed_edit.text_submitted.connect(func(_t): _start())
@@ -109,6 +112,15 @@ func _build() -> void:
 	_slots.closed.connect(func(): _menu.get_parent().show())
 	_slots.slot_chosen.connect(_load_slot)
 	add_child(_slots)
+
+
+## Fondo vertical en pantallas verticales (si existe) y horizontal en el resto.
+func _update_background() -> void:
+	var portrait := size.y > size.x
+	var tex := _bg_portrait if portrait and _bg_portrait != null else _bg_landscape
+	_bg.texture = tex
+	if tex == null:
+		_bg.hide()
 
 
 func _show_slots() -> void:

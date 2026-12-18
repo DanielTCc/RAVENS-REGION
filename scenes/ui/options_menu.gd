@@ -25,7 +25,7 @@ func _init() -> void:
 	row.add_child(UiTheme.plain_label("Velocidad al empezar", 10))
 	var speed := OptionButton.new()
 	speed.focus_mode = Control.FOCUS_NONE
-	speed.add_theme_font_size_override("font_size", 10)
+	speed.add_theme_font_size_override("font_size", UiTheme.fs(10))
 	for i in SPEED_NAMES.size():
 		speed.add_item(SPEED_NAMES[i], i)
 	speed.select(Settings.start_speed)
@@ -43,7 +43,7 @@ func _check(text: String, key: String) -> CheckBox:
 	var c := CheckBox.new()
 	c.text = text
 	c.focus_mode = Control.FOCUS_NONE
-	c.add_theme_font_size_override("font_size", 10)
+	c.add_theme_font_size_override("font_size", UiTheme.fs(10))
 	c.button_pressed = Settings.get(key)
 	c.toggled.connect(func(on): Settings.set_option(key, on))
 	return c
