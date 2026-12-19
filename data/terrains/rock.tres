@@ -9,3 +9,4 @@ display_name = "Roca"
 passable = false
 atlas_row = 6
 color = Color(0.42745098, 0.41568628, 0.4, 1)
+edge_priority = 6

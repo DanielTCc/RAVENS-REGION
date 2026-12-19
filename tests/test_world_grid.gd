@@ -17,6 +17,8 @@ func _initialize() -> void:
 	_test_path_prefers_cheap_terrain()
 	_test_sources_spawn_on_terrain()
 	_test_grid_roundtrip()
+	_test_trees()
+	_test_player_terrain()
 	print("RESULTADO: %s" % ("OK" if _failures == 0 else "%d FALLOS" % _failures))
 	quit(1 if _failures > 0 else 0)
 
@@ -156,3 +158,86 @@ func _test_grid_roundtrip() -> void:
 	var b := WorldGrid.new(0, 0, 16, _terrains())
 	b.load_dict(JSON.parse_string(JSON.stringify(data)))
 	_check(a.cells == b.cells and a.width == b.width, "to_dict/load_dict conserva el terreno")
+
+
+func _test_trees() -> void:
+	print("Árboles: generación, plantar, talar y guardar")
+	var a := SETUP.world_gen.generate(SimRng.new(9).stream("world_layout"))
+	var b := SETUP.world_gen.generate(SimRng.new(9).stream("world_layout"))
+	_check(not a.trees.is_empty() and a.trees == b.trees, "misma semilla, mismos árboles (%d)" % a.trees.size())
+	var species := {}
+	for c in a.trees:
+		species[a.trees[c]] = true
+		if not a.can_hold_tree(c):
+			_check(false, "árbol en terreno inválido %s" % c)
+	_check(species.size() >= 2, "hay más de una especie (%d)" % species.size())
+	var g := _flat_grid(6, 3)
+	g.set_terrain(Vector2i(5, 0), &"shallow_water")
+	_check(g.plant_tree(Vector2i(1, 1), 1) and g.tree_species(Vector2i(1, 1)) == 1, "se planta un pino en el pasto")
+	_check(not g.plant_tree(Vector2i(1, 1), 0), "no se planta dos veces en la misma celda")
+	_check(not g.plant_tree(Vector2i(5, 0), 0), "ni en el agua")
+	_check(g.cut_tree(Vector2i(1, 1)) and not g.has_tree(Vector2i(1, 1)) and g.stumps.has(Vector2i(1, 1)), "talar deja un tocón")
+	g.plant_tree(Vector2i(2, 2), 2)
+	var data: Dictionary = JSON.parse_string(JSON.stringify(g.to_dict()))
+	var r := WorldGrid.new(0, 0, 16, _terrains())
+	r.load_dict(data)
+	_check(r.trees == g.trees and r.stumps == g.stumps, "los árboles y tocones se guardan")
+	var legacy: Dictionary = JSON.parse_string(JSON.stringify(a.to_dict()))
+	legacy.erase("trees")
+	legacy.erase("stumps")
+	var restored := WorldGrid.new(0, 0, 16, _terrains())
+	restored.load_dict(legacy)
+	_check(restored.trees == a.trees, "una partida vieja sin árboles guardados recupera los mismos")
+
+
+func _test_player_terrain() -> void:
+	print("El jugador cambia el terreno")
+	var eco := EcosystemState.new()
+	var g := _flat_grid(8, 3)
+	eco.set_grid(g)
+	var cell := Vector2i(3, 1)
+	var p := g.cell_to_world(cell)
+	var changes := [0]
+	g.changed.connect(func(): changes[0] += 1)
+	_check(eco.paint_terrain(p, &"sand") and g.get_terrain(cell).id == &"sand", "pinta arena")
+	_check(changes[0] == 1, "la cuadrícula avisa el cambio")
+	_check(not eco.paint_terrain(p, &"sand"), "pintar lo mismo no cambia nada")
+	# Roca: corta el camino del medio.
+	for y in 3:
+		eco.paint_terrain(g.cell_to_world(Vector2i(4, y)), &"rock")
+	var path := eco.find_path(g.cell_to_world(Vector2i(0, 1)), g.cell_to_world(Vector2i(7, 1)))
+	var reached := not path.is_empty() and g.world_to_cell(path[path.size() - 1]) == Vector2i(7, 1)
+	_check(not reached, "una pared de roca corta la navegación")
+	eco.paint_terrain(g.cell_to_world(Vector2i(4, 1)), &"grass")
+	path = eco.find_path(g.cell_to_world(Vector2i(0, 1)), g.cell_to_world(Vector2i(7, 1)))
+	_check(not path.is_empty() and g.world_to_cell(path[path.size() - 1]) == Vector2i(7, 1), "abrir un hueco la reabre")
+	# La roca no tapa a un organismo ni una fuente.
+	var crow := eco.add_crow(CROW_DEF, g.cell_to_world(Vector2i(1, 0)))
+	_check(not eco.paint_terrain(crow.position, &"rock"), "no pone roca encima de un cuervo")
+	# El agua ahoga un arbusto y el árbol.
+	var bush := eco.add_source(SETUP.food_def, g.cell_to_world(Vector2i(6, 0)))
+	_check(not eco.paint_terrain(bush.position, &"rock"), "ni encima de un arbusto")
+	_check(eco.paint_terrain(bush.position, &"shallow_water") and eco.get_source(bush.id) == null, "el agua ahoga el arbusto")
+	g.plant_tree(Vector2i(6, 2), 0)
+	eco.paint_terrain(g.cell_to_world(Vector2i(6, 2)), &"deep_water")
+	_check(not g.has_tree(Vector2i(6, 2)), "y el árbol")
+	# Secar: profunda -> poco profunda -> arena; quita la charca.
+	var wet := g.cell_to_world(Vector2i(6, 2))
+	_check(eco.paint_terrain(wet, EcosystemState.DRY) and g.get_terrain(Vector2i(6, 2)).id == &"shallow_water", "secar el agua profunda la deja poco profunda")
+	_check(eco.paint_terrain(wet, EcosystemState.DRY) and g.get_terrain(Vector2i(6, 2)).id == &"sand", "y después queda arena")
+	_check(not eco.can_paint_terrain(wet, EcosystemState.DRY), "la arena no se seca más")
+	var pond := eco.add_source(SETUP.water_def, g.cell_to_world(Vector2i(0, 2)))
+	_check(eco.paint_terrain(pond.position, EcosystemState.DRY) and eco.get_source(pond.id) == null, "secar quita la charca")
+	# Árboles desde el ecosistema, con evento.
+	var spot := g.cell_to_world(Vector2i(2, 2))
+	_check(eco.plant_tree(spot, 2) and eco.events[-1].type == "tree_planted", "plantar un abedul queda en el registro")
+	_check(not eco.can_place_source(spot), "no se pone una fuente debajo de un árbol")
+	_check(eco.cut_tree(spot) and eco.events[-1].type == "tree_cut", "talarlo también")
+	# Pasto comido: al cambiar el terreno se olvida.
+	var grass_cell := Vector2i(0, 0)
+	eco.graze(grass_cell, 0.5)
+	eco.paint_terrain(g.cell_to_world(grass_cell), &"dirt")
+	_check(not eco.pasture.has(grass_cell), "el pasto comido de la celda se olvida")
+	# Guardar y cargar conserva el terreno pintado.
+	var back := EcosystemState.from_dict(JSON.parse_string(JSON.stringify(eco.to_dict())), SETUP)
+	_check(back.grid.get_terrain(Vector2i(4, 0)).id == &"rock" and back.grid.stumps.has(Vector2i(2, 2)), "guardar conserva el terreno y los tocones")

@@ -27,6 +27,12 @@ y descarga el archivo de tu plataforma:
 
 Las partidas y las opciones se guardan solas en el dispositivo.
 
+**Actualizar en Android:** en el menú de inicio, *Buscar actualizaciones* revisa si hay una
+versión nueva. Al abrir el juego también lo revisa solo, y si hay una el botón pasa a decir
+*Actualizar a la …*. Toca *Descargar e instalar*: el navegador baja el APK y Android pide
+confirmar la instalación. Se instala encima de la anterior y las partidas se conservan. (Desde la
+0.1.0 hay que instalar la nueva a mano una vez, porque esa versión no tiene el botón.)
+
 ## Qué puedes hacer
 
 - **Mirar la vida de cada cuervo.** Toca uno para ver qué está haciendo, cuánta hambre,
@@ -39,8 +45,12 @@ Las partidas y las opciones se guardan solas en el dispositivo.
 - **Leer su historia.** El botón del libro muestra todo lo que le pasó: qué comió, qué
   descubrió, dónde durmió.
 - **Controlar el tiempo.** Pausa o acelera el tiempo hasta x50 para ver pasar estaciones enteras.
-- **Cambiar el mundo.** Planta arbustos de bayas, crea charcas, borra fuentes o suelta
-  cuervos, vacas, caballos, ovejas y gallinas, y mira cómo se adaptan.
+- **Cambiar el mundo.** Planta arbustos de bayas y árboles, crea charcas y lagos, seca el
+  agua, pinta el terreno, tala árboles o suelta cuervos, vacas, caballos, ovejas y gallinas,
+  y mira cómo se adaptan.
+- **Un paisaje que se mueve.** El agua está animada, los árboles se mecen con el viento y
+  cambian de color con cada estación, y entre el agua y la tierra firme se forma una orilla
+  de arena.
 - **Ver pasar el año.** Primavera, verano, otoño e invierno cambian la comida, el agua y
   el clima: lluvia, nieve y tormentas. El invierno es la época más dura.
 - **Guardar tu mundo.** Hay 3 ranuras de guardado. Con la misma *semilla* se genera
@@ -63,9 +73,19 @@ Las partidas y las opciones se guardan solas en el dispositivo.
 | Seguir al cuervo con la cámara | Botón del ojo o `F` (con zoom) | Botón del ojo |
 | Menú (guardar, cargar, opciones, salir) | `Esc` o el botón de menú | Botón de menú o "atrás" |
 
-**Herramientas:** lupa (ver), arbusto de bayas, charca, borrar, criaturas y rayo. Con *Criaturas*
-se abre una paleta para elegir cuervo, vaca, caballo, oveja o gallina y soltarla donde toques
-(los animales de tierra no se pueden soltar en el agua). El *Rayo* fulmina al animal o cuervo
+**Herramientas:** lupa (ver), plantas, líquidos, terreno, borrar, criaturas y rayo. Las que tienen
+varias opciones abren una paleta para elegir:
+
+- *Plantas*: arbusto de bayas, roble, pino o abedul, en una celda libre.
+- *Líquidos*: charca, agua poco profunda, agua profunda o secar. Se pinta tocando o arrastrando;
+  el agua ahoga los arbustos y árboles que cubre, y secar baja el agua un nivel y quita la charca.
+- *Terreno*: pasto, tierra, arena, bosque o roca, también tocando o arrastrando. En el celular,
+  con dos dedos se mueve el mapa mientras se pinta.
+- *Borrar*: quita una fuente o tala un árbol (queda el tocón).
+- *Criaturas*: cuervo, vaca, caballo, oveja o gallina, que se suelta donde toques (los animales
+  de tierra no se pueden soltar en el agua).
+
+Con la lupa, tocar una celda vacía describe su terreno y lo que crece en ella. El *Rayo* fulmina al animal o cuervo
 que toques. Al tocar un animal con la lupa se abre su **ficha**: necesidades, qué piensa hacer y
 todo lo que sabe (fuentes que recuerda, su manada, su gallinero, el agua que vio).
 

@@ -9,3 +9,4 @@ display_name = "Arena"
 move_cost = 1.2
 atlas_row = 3
 color = Color(0.8039216, 0.7176471, 0.4862745, 1)
+edge_priority = 2

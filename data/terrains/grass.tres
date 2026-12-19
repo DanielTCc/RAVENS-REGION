@@ -7,3 +7,4 @@ script = ExtResource("1_bvu06")
 id = &"grass"
 display_name = "Pasto"
 color = Color(0.37254903, 0.56078434, 0.24313726, 1)
+edge_priority = 5
