@@ -5,11 +5,14 @@ extends Control
 const GAME_SCENE := "res://scenes/main/main.tscn"
 const OptionsMenu := preload("res://scenes/ui/options_menu.gd")
 const SaveSlotsMenu := preload("res://scenes/ui/save_slots_menu.gd")
+const UpdateMenu := preload("res://scenes/ui/update_menu.gd")
 
 var _seed_edit: LineEdit
 var _menu: VBoxContainer
 var _options: PanelContainer
 var _slots: PanelContainer
+var _updates: PanelContainer
+var _update_btn: Button
 var _bg: TextureRect
 var _bg_landscape: Texture2D
 var _bg_portrait: Texture2D
@@ -95,11 +98,15 @@ func _build() -> void:
 	var opts := UiTheme.menu_button("Opciones")
 	opts.pressed.connect(_show_options)
 	_menu.add_child(opts)
+	_update_btn = UiTheme.menu_button("Buscar actualizaciones")
+	_update_btn.tooltip_text = "Busca una versión nueva del juego y la descarga."
+	_update_btn.pressed.connect(_show_updates)
+	_menu.add_child(_update_btn)
 	var quit := UiTheme.menu_button("Salir")
 	quit.pressed.connect(func(): Audio.quit_game())
 	_menu.add_child(quit)
 
-	var version := UiTheme.plain_label("Prototipo · Godot %d.%d" % [Engine.get_version_info().major, Engine.get_version_info().minor], 8)
+	var version := UiTheme.plain_label("Versión %s · Godot %d.%d" % [Updater.current_version(), Engine.get_version_info().major, Engine.get_version_info().minor], 8)
 	version.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 4)
 	add_child(version)
 
@@ -113,6 +120,23 @@ func _build() -> void:
 	_slots.closed.connect(func(): _menu.get_parent().show())
 	_slots.slot_chosen.connect(_load_slot)
 	add_child(_slots)
+
+	_updates = UpdateMenu.new()
+	_updates.hide()
+	_updates.closed.connect(func(): _menu.get_parent().show())
+	_updates.checked.connect(_on_update_checked)
+	add_child(_updates)
+	# Una búsqueda silenciosa al abrir: si hay versión nueva, el botón lo avisa.
+	_updates.check(true)
+
+
+func _show_updates() -> void:
+	_menu.get_parent().hide()
+	_updates.open()
+
+
+func _on_update_checked(newer: bool, version: String) -> void:
+	_update_btn.text = "Actualizar a la %s" % version if newer else "Buscar actualizaciones"
 
 
 ## Fondo vertical en pantallas verticales (si existe) y horizontal en el resto.
