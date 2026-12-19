@@ -483,7 +483,7 @@ func _draw_tree_bases() -> void:
 	for cell in g.trees:
 		var base := _tree_base(cell)
 		if _tree_shadow != null:
-			draw_texture(_tree_shadow, base - Vector2(16, 10))
+			draw_texture(_tree_shadow, base - Vector2(16, 8))
 		else:
 			_draw_ellipse(base + Vector2(1, -2), Vector2(10, 4), Color(0, 0, 0, 0.22))
 	for cell in g.stumps:

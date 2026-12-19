@@ -43,8 +43,30 @@ func generate(rng: RandomNumberGenerator) -> WorldGrid:
 			var e := elevation.get_noise_2d(x, y)
 			var m := moisture.get_noise_2d(x, y)
 			grid.set_terrain(Vector2i(x, y), _classify(e, m))
+	_add_shores(grid)
 	grid.generate_trees()
 	return grid
+
+
+## Deja siempre orilla entre el agua y la tierra firme (8 vecinos), así el
+## borde de arena dibuja la espuma. La roca queda como acantilado.
+func _add_shores(grid: WorldGrid) -> void:
+	var to_shore: Array[Vector2i] = []
+	for y in height:
+		for x in width:
+			var cell := Vector2i(x, y)
+			var t := grid.get_terrain(cell)
+			if t.is_water or t.id == shore or t.id == rock:
+				continue
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					if grid.is_water(cell + Vector2i(dx, dy)):
+						to_shore.append(cell)
+						break
+				if not to_shore.is_empty() and to_shore[-1] == cell:
+					break
+	for cell in to_shore:
+		grid.set_terrain(cell, shore)
 
 
 func _classify(e: float, m: float) -> StringName:
