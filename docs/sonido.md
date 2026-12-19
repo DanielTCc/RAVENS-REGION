@@ -83,3 +83,28 @@ Después se le asigna sonido con una regla.
   ambiente un poco más alto.
 - El sonido usa su propio generador aleatorio: un mundo suena distinto cada vez, pero la
   simulación sigue exactamente igual (lo comprueba `tests/test_audio.gd`).
+
+## Niveles
+
+Los archivos vienen normalizados por pico, así que el volumen base de cada
+señal (`volume_db`) compensa la sonoridad real (RMS) de sus archivos. Niveles
+efectivos de referencia (RMS + `volume_db`):
+
+| Grupo | Nivel efectivo |
+|---|---|
+| Graznidos y acciones del jugador | -22 a -25 dB |
+| Acciones repetidas (aleteo, picoteo, beber, dormir) | -28 a -31 dB |
+| Muerte, truenos, cambio de estación | -17 a -20 dB |
+| Interfaz | -24 a -27 dB |
+| Ambiente | -29 a -33 dB (tormenta -26) |
+| Música | unos -24,5 dB (`volume_db` = -7) |
+
+Medir un archivo: `ffmpeg -i archivo -af astats=measure_overall=RMS_level -f null -`.
+
+Ambientes y música vienen cortados para loop: el `.import` tiene `loop=true`.
+
+## Salir del juego
+
+Para salir se usa `Audio.quit_game()` (también al cerrar la ventana): calla
+todo y espera un instante para que el motor libere las reproducciones antes de
+cerrar. Así no aparecen avisos de "resources still in use" al salir.

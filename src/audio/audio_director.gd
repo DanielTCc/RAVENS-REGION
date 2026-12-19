@@ -42,6 +42,7 @@ var _music_gap := 0.0
 var _music_fade := 0.0  # > 0: bajando para cambiar de contexto
 var _last_lightning := -1
 var _thunder_in := -1.0
+var _closing := false
 
 
 func _ready() -> void:
@@ -73,6 +74,41 @@ func _ready() -> void:
 	get_tree().node_added.connect(_on_node_added)
 	Settings.changed.connect(apply_volumes)
 	apply_volumes()
+	# Al cerrar la ventana se corta el sonido antes de salir (ver quit_game).
+	get_tree().auto_accept_quit = false
+
+
+## Detiene todo lo que suena. Se llama al cerrar para que no queden
+## reproducciones vivas (el motor las reporta como recursos en uso).
+func stop_all_sounds() -> void:
+	var players: Array[Node] = []
+	players.append_array(_world_players)
+	players.append_array(_ui_players)
+	if _music_player:
+		players.append(_music_player)
+	for layer in _layer_players.keys():
+		players.append(_layer_players[layer]["player"])
+	for p in players:
+		p.stop()
+		p.stream = null
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		quit_game()
+
+
+## Sale del juego sin cortar sonidos a medias: calla todo, deja que el motor
+## libere las reproducciones y recién entonces cierra.
+func quit_game() -> void:
+	shutdown()
+	get_tree().create_timer(0.2, true, false, true).timeout.connect(get_tree().quit)
+
+
+## Calla todo y no deja que vuelva a sonar nada (antes de salir).
+func shutdown() -> void:
+	_closing = true
+	stop_all_sounds()
 
 
 static func _load_or_null(path: String) -> Resource:
@@ -198,7 +234,7 @@ func _source(id) -> ResourceSource:
 ## posición. Devuelve true si sonó (falla si no hay archivos, si se repite
 ## demasiado rápido, si está muy lejos o si no hay voces libres).
 func play_cue(cue: SoundCue, at: Vector2 = Vector2.INF) -> bool:
-	if cue == null or not cue.has_streams():
+	if _closing or cue == null or not cue.has_streams():
 		return false
 	if not cue.important and _is_fast():
 		return false
@@ -318,6 +354,8 @@ func _on_button_pressed(button: BaseButton) -> void:
 # --- Estados, ambiente, música y truenos -------------------------------------
 
 func _process(delta: float) -> void:
+	if _closing:
+		return
 	_poll_left -= delta
 	if _poll_left <= 0.0:
 		var step := POLL_INTERVAL - _poll_left
