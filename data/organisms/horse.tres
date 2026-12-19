@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://src/organisms/need_def.gd" id="3_ss17l"]
 [ext_resource type="Script" path="res://src/organisms/perception/perception_def.gd" id="4_cxnfu"]
 [ext_resource type="Script" path="res://src/organisms/animals/animal_def.gd" id="5_gjmht"]
+[ext_resource type="Resource" path="res://data/audio/animals/horse_sounds.tres" id="6_cln57"]
 
 [sub_resource type="Resource" id="Resource_dhq4r"]
 script = ExtResource("2_cln57")
@@ -64,3 +65,4 @@ reach_distance = 6.0
 sleep_spot = &"land"
 corpse_decay_ticks = 14400
 display_name = "Caballo"
+sound_bank = ExtResource("6_cln57")

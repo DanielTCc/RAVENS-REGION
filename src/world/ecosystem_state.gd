@@ -216,6 +216,26 @@ func source_at(pos: Vector2, radius: float) -> ResourceSource:
 	return best
 
 
+## Radio (unidades) en el que mata un rayo.
+const LIGHTNING_RADIUS := 12.0
+
+
+## Un rayo cae en [param pos]: mata a los que estén vivos a menos de
+## [param radius] y quema el pasto de la celda. Devuelve los que mató.
+func strike_lightning(pos: Vector2, radius: float = LIGHTNING_RADIUS, cause: StringName = &"player") -> Array[CrowState]:
+	log_event(&"lightning_strike", {"x": pos.x, "y": pos.y, "by": String(cause)})
+	var killed: Array[CrowState] = []
+	var r2 := radius * radius
+	for o in organisms():
+		if o.alive and o.position.distance_squared_to(pos) <= r2 and o.kill(self, &"lightning"):
+			killed.append(o)
+	if grid != null:
+		var cell := grid.world_to_cell(pos)
+		if grid.in_bounds(cell) and not grid.is_water(cell):
+			pasture[cell] = 0.0
+	return killed
+
+
 ## Cuervo o animal más cercano a [param pos] dentro de [param radius] (sin
 ## contar los que ya se descompusieron), o null.
 func organism_at(pos: Vector2, radius: float) -> CrowState:

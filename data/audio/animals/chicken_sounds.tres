@@ -1,0 +1,50 @@
+[gd_resource type="Resource" script_class="SoundBank" format=3]
+
+[ext_resource type="Script" path="res://src/audio/sound_cue.gd" id="1_hbupb"]
+[ext_resource type="Script" path="res://src/audio/sound_rule.gd" id="2_7c31r"]
+[ext_resource type="Resource" path="res://data/audio/cues/chicken_death.tres" id="3_ok1gf"]
+[ext_resource type="Resource" path="res://data/audio/cues/chicken_call.tres" id="4_g2lro"]
+[ext_resource type="Script" path="res://src/audio/sound_bank.gd" id="5_31qtt"]
+[ext_resource type="Script" path="res://src/audio/state_sound.gd" id="6_m62dr"]
+[ext_resource type="Resource" path="res://data/audio/cues/chicken_eat.tres" id="7_78bb2"]
+
+[sub_resource type="Resource" id="Resource_swusv"]
+script = ExtResource("2_7c31r")
+event_type = &"animal_died"
+cue = ExtResource("3_ok1gf")
+
+[sub_resource type="Resource" id="Resource_ri2gj"]
+script = ExtResource("2_7c31r")
+event_type = &"animal_born"
+cue = ExtResource("4_g2lro")
+
+[sub_resource type="Resource" id="Resource_xbftx"]
+script = ExtResource("2_7c31r")
+event_type = &"player_spawned"
+cue = ExtResource("4_g2lro")
+
+[sub_resource type="Resource" id="Resource_cchwa"]
+script = ExtResource("6_m62dr")
+action = 2
+need = &"hunger"
+cue = ExtResource("7_78bb2")
+interval_min = 1.2
+interval_max = 2.4
+
+[sub_resource type="Resource" id="Resource_astvl"]
+script = ExtResource("6_m62dr")
+cue = ExtResource("4_g2lro")
+interval_min = 8.0
+interval_max = 20.0
+
+[sub_resource type="Resource" id="Resource_d24tk"]
+script = ExtResource("6_m62dr")
+action = 1
+cue = ExtResource("4_g2lro")
+interval_min = 12.0
+interval_max = 24.0
+
+[resource]
+script = ExtResource("5_31qtt")
+rules = Array[ExtResource("2_7c31r")]([SubResource("Resource_swusv"), SubResource("Resource_ri2gj"), SubResource("Resource_xbftx")])
+states = Array[ExtResource("6_m62dr")]([SubResource("Resource_cchwa"), SubResource("Resource_astvl"), SubResource("Resource_d24tk")])

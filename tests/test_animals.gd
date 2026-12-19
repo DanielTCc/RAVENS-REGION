@@ -32,6 +32,8 @@ func _initialize() -> void:
 	_test_heat_speeds_decomposition()
 	_test_save_roundtrip_and_migration()
 	_test_history_texts()
+	_test_lightning()
+	_test_sheet()
 	print("RESULTADO: %s" % ("OK" if _failures == 0 else "%d FALLOS" % _failures))
 	quit(1 if _failures > 0 else 0)
 
@@ -299,3 +301,38 @@ func _test_history_texts() -> void:
 			== "Pastó (+12, quedó en 80).", "pastar")
 	_check(HistoryText.intent_name("follow_herd") == "volver con su manada", "intención de manada")
 	_check(HistoryText.summary(cow).begins_with("Vaca · Vivo"), "resumen con la especie")
+
+
+func _test_lightning() -> void:
+	print("Un rayo del cielo mata a los que están justo ahí")
+	var eco := _small_world()
+	var cow := eco.add_animal(COW, eco.grid.cell_to_world(Vector2i(10, 6)))
+	var crow := eco.add_crow(CROW_DEF, cow.position + Vector2(6, 0))
+	var far := eco.add_animal(SHEEP, eco.grid.cell_to_world(Vector2i(16, 6)))
+	var killed := eco.strike_lightning(cow.position)
+	_check(killed.size() == 2 and not cow.alive and not crow.alive, "mató a la vaca y al cuervo de al lado")
+	_check(far.alive, "la oveja lejana sigue viva")
+	_check(cow.death_cause == &"lightning", "causa: rayo")
+	_check(eco.events.any(func(e): return e.type == "lightning_strike"), "se registra el rayo")
+	_check(eco.grass_at(eco.grid.world_to_cell(cow.position)) == 0.0, "quema el pasto de la celda")
+	var died: Dictionary = eco.events.filter(func(e): return e.type == "animal_died")[0]
+	_check(HistoryText.describe(died, eco).begins_with("Murió de un rayo"), "la historia dice: %s" % HistoryText.describe(died, eco))
+	_check(eco.strike_lightning(cow.position).is_empty(), "un muerto no muere dos veces")
+
+
+func _test_sheet() -> void:
+	print("La ficha muestra estadísticas y lo que sabe")
+	var eco := SETUP.build(SimRng.new(9).stream("world_layout"))
+	for t in range(1, 400):
+		eco.step(t)
+	var cow: AnimalState = eco.animals[0]
+	var text := OrganismSheet.text(cow, eco)
+	_check(text.contains("Hambre") and text.contains("Sed") and text.contains("Energía"), "necesidades")
+	_check(text.contains("Lo que sabe") and text.contains("del mapa"), "lo que sabe")
+	_check(text.contains("manada"), "su manada")
+	_check(text.contains("Lo que piensa"), "lo que piensa hacer")
+	var hen: AnimalState = eco.animals.filter(func(a): return a.def.species_id == &"chicken")[0]
+	_check(OrganismSheet.text(hen, eco).contains("gallinero"), "la gallina sabe dónde está su gallinero")
+	var crow: CrowState = eco.crows[0]
+	_check(OrganismSheet.text(crow, eco).contains("en un árbol"), "el cuervo duerme en un árbol")
+	_check(OrganismSheet.title(cow) == cow.name, "título: %s" % OrganismSheet.title(cow))

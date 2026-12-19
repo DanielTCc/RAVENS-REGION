@@ -133,6 +133,17 @@ func _check_creature_tool() -> void:
 	_check(_main._spawn_selected(water) and eco.crows.size() == crows + 1, "el cuervo sí se puede soltar sobre el agua")
 	_main._set_tool(_main.Tool.INSPECT)
 	_check(not box.visible, "la paleta se oculta con otra herramienta")
+	print("Ficha y rayo")
+	var cow: CrowState = eco.animals[-1]
+	_main._apply_tool(cow.position)
+	_check(_main._sheet.visible and _main._sheet.organism == cow, "tocar un animal con Ver abre su ficha")
+	_check(_inside(_main._sheet.get_global_rect(), _view_size()), "la ficha queda dentro de la pantalla")
+	_main._set_tool(_main.Tool.LIGHTNING)
+	_main._apply_tool(cow.position)
+	_check(not cow.alive and cow.death_cause == &"lightning", "el rayo la mata")
+	_check(_main._sheet.visible, "la ficha sigue abierta y muestra que murió")
+	_main._set_tool(_main.Tool.INSPECT)
+	_main.toggle_sheet()
 
 
 func _check_menus_follow_resize() -> void:

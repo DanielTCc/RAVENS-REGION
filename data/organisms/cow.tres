@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://src/organisms/need_def.gd" id="3_wdto7"]
 [ext_resource type="Script" path="res://src/organisms/perception/perception_def.gd" id="4_wm10d"]
 [ext_resource type="Script" path="res://src/organisms/animals/animal_def.gd" id="5_wb6vy"]
+[ext_resource type="Resource" path="res://data/audio/animals/cow_sounds.tres" id="6_xm53p"]
 
 [sub_resource type="Resource" id="Resource_2uh2v"]
 script = ExtResource("2_xm53p")
@@ -60,3 +61,4 @@ reach_distance = 6.0
 sleep_spot = &"land"
 corpse_decay_ticks = 14400
 display_name = "Vaca"
+sound_bank = ExtResource("6_xm53p")
