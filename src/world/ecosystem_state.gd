@@ -11,6 +11,7 @@ var sources: Array[ResourceSource] = []
 var events: Array[Dictionary] = []
 var current_tick: int = 0
 ## Semilla de la que se derivan los flujos aleatorios de cada organismo.
+@warning_ignore("shadowed_global_identifier")
 var seed: int = 0
 ## Cuadrícula lógica del mundo; null en mundos abstractos (tests sin terreno).
 var grid: WorldGrid

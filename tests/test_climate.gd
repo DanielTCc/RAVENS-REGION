@@ -20,6 +20,7 @@ func _initialize() -> void:
 	_test_temperature()
 	_test_events_and_roundtrip()
 	_test_old_save_migrates()
+	_test_year_rollover()
 	print("RESULTADO: %s" % ("OK" if _failures == 0 else "%d FALLOS" % _failures))
 	quit(1 if _failures > 0 else 0)
 
@@ -148,3 +149,18 @@ func _test_old_save_migrates() -> void:
 	_check(restored.climate != null, "con clima")
 	restored.step(1)
 	_check(restored.climate.weather != &"", "que funciona")
+
+
+func _test_year_rollover() -> void:
+	print("El año vuelve a empezar en primavera")
+	var year := DAY * SimTime.DAYS_PER_YEAR
+	_check(SimTime.season(year - 1) == SimTime.Season.WINTER, "el último minuto del año es invierno")
+	_check(SimTime.season(year) == SimTime.Season.SPRING and SimTime.year(year) == 1, "el día 28 es primavera del año 2")
+	_check(CLIMATE.season_def(year) == CLIMATE.season_def(0), "el clima usa la misma estación")
+	var c := ClimateState.new(CLIMATE, 9)
+	var changes := 0
+	for t in range(0, year + SEASON + 1, SimTime.TICKS_PER_HOUR):
+		for e in c.step(t):
+			if e.type == "season_changed":
+				changes += 1
+	_check(changes == SimTime.SEASONS_PER_YEAR + 1, "avisa cada cambio de estación, también al pasar de año (%d)" % changes)

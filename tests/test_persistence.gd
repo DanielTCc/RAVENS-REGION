@@ -92,6 +92,16 @@ func _test_header_validation() -> void:
 	var missing := data.duplicate(true)
 	missing.erase("world")
 	_check(not SaveGame.parse(SaveGame.to_json(missing)).ok, "rechaza si falta el mundo")
+	var old_missing := missing.duplicate(true)
+	old_missing.version = 1
+	_check(not SaveGame.parse(SaveGame.to_json(old_missing)).ok, "rechaza una versión 1 sin mundo (sin error al migrar)")
+	var wrong := data.duplicate(true)
+	wrong.world = []
+	_check(not SaveGame.parse(SaveGame.to_json(wrong)).ok, "rechaza un mundo que no es un diccionario")
+	wrong = data.duplicate(true)
+	wrong.simulation = "x"
+	_check(not SaveGame.parse(SaveGame.to_json(wrong)).ok, "rechaza una simulación que no es un diccionario")
+	_check(not SaveGame.parse("[1, 2]").ok, "rechaza un JSON que no es una partida")
 	_check(SaveGame.parse(SaveGame.to_json(data)).ok, "acepta la versión actual")
 
 

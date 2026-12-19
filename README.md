@@ -175,9 +175,10 @@ cuadros de 24x24, `sprites/resources/berry_bush.png`, `sprites/props/tree.png`);
 primitivas. Con `debug_overlay` muestra el radio de visión, el camino y los recuerdos (la opacidad es la
 fiabilidad). El HUD muestra la intención del cuervo y los puntajes de las mejores acciones.
 
-Escalado: estiramiento `canvas_items` con escala entera y aspecto `expand`. El pixel art se agranda en
-múltiplos exactos, el texto se dibuja a la resolución real de la pantalla (nítido en monitores grandes)
-y la vista llena la ventana en cualquier relación de aspecto, sin barras. El zoom mínimo de la cámara
+Escalado: estiramiento `canvas_items` con escala libre y aspecto `expand`. El texto se dibuja a la
+resolución real de la pantalla (nítido en monitores grandes) y la vista llena la ventana en cualquier
+relación de aspecto, sin barras (la escala entera de Godot deja márgenes cuando la ventana no es un
+múltiplo exacto, por ejemplo en 1366x768). El zoom mínimo de la cámara
 hace que el mapa cubra toda la pantalla; la interfaz se acomoda al tamaño en `main.gd::_layout()`.
 
 ## Tests
@@ -193,6 +194,10 @@ godot --headless --path . -s res://tests/test_interaction.gd
 godot --headless --path . -s res://tests/test_history.gd
 godot --headless --path . -s res://tests/test_climate.gd
 godot --headless --path . -s res://tests/test_persistence.gd
+godot --headless --path . -s res://tests/test_layout.gd
 ```
+
+Revisión de todos los scripts (errores y, con `tools/lint_override.cfg` copiado como `override.cfg`,
+también advertencias): `godot --headless --path . -s res://tools/lint.gd`
 
 Captura sin abrir el editor: `godot --path . -s res://tools/screenshot.gd -- 600 captura.png`

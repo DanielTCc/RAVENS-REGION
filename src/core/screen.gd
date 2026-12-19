@@ -1,11 +1,10 @@
 extends Node
 ## Autoload "Screen": adapta el tamaño base de la vista a la orientación.
 ##
-## La ventana usa estiramiento "canvas_items" con escala entera y aspecto
-## "expand": el pixel art se agranda en múltiplos exactos (se ve nítido), el
-## texto se dibuja a la resolución real y la vista llena toda la pantalla sin
-## barras. En vertical el tamaño base pasa a 360x640 para que la escala no
-## quede chica en un teléfono.
+## La ventana usa estiramiento "canvas_items" con aspecto "expand": el texto
+## se dibuja a la resolución real y la vista llena toda la pantalla sin barras.
+## En vertical el tamaño base pasa a 360x640 para que la escala no quede chica
+## en un teléfono.
 
 signal layout_changed(portrait: bool)
 

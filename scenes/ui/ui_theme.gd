@@ -145,5 +145,12 @@ static func keep_centered(panel: Control) -> void:
 			panel.position = ((panel.get_viewport_rect().size - panel.size) * 0.5).floor()
 	if panel.is_inside_tree() and not panel.get_meta("centered", false):
 		panel.set_meta("centered", true)
-		panel.get_viewport().size_changed.connect(center)
+		var viewport := panel.get_viewport()
+		viewport.size_changed.connect(center)
+		# Al salir del árbol (cambio de escena) se desconecta: si no, la vista
+		# seguiría llamando a un panel ya liberado.
+		panel.tree_exiting.connect(func():
+			if viewport.size_changed.is_connected(center):
+				viewport.size_changed.disconnect(center)
+			panel.set_meta("centered", false), CONNECT_ONE_SHOT)
 	center.call()
