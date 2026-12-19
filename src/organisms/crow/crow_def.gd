@@ -26,6 +26,8 @@ extends Resource
 @export var forecast_hours: float = 3.0
 ## Distancia a la que puede consumir un recurso.
 @export var reach_distance: float = 4.0
+## Sonidos de la especie (se consultan antes que el banco general). Opcional.
+@export var sound_bank: SoundBank
 
 
 func get_need(id: StringName) -> NeedDef:

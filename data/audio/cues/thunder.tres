@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SoundCue" format=3]
+
+[ext_resource type="Script" path="res://src/audio/sound_cue.gd" id="1_3etws"]
+
+[resource]
+script = ExtResource("1_3etws")
+id = &"thunder"
+folder = "res://assets/audio/sfx/weather"
+prefix = "thunder"
+volume_db = -3.0
+volume_jitter_db = 4.0
+pitch_min = 0.85
+priority = 3
+important = true
+max_instances = 2
+cooldown = 1.0
+positional = false

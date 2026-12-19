@@ -18,6 +18,7 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	Simulation.clock.paused = true
 	_build()
+	Audio.set_music_context(&"menu")
 
 
 func _build() -> void:
@@ -119,6 +120,7 @@ func _show_slots() -> void:
 func _load_slot(slot: int) -> void:
 	var r := SaveGame.read_slot(slot)
 	if not r.ok:
+		Audio.play_ui(&"ui_error")
 		if not _slots.visible:
 			_show_slots()
 		_slots.show_status("No se pudo cargar.\n%s" % r.error)

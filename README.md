@@ -167,6 +167,14 @@ se migran). La vista muestra lluvia, nieve u hojas, oscurece con nubes o torment
 clima y la temperatura. Balance: en 20 mundos, 17 cuervos sobreviven un año completo (28 días);
 las muertes son en invierno.
 
+## Sonido
+
+El autoload `Audio` traduce los eventos de la simulación y lo que hace cada cuervo en sonidos,
+según los datos de `data/audio/`. También pone el ambiente según la estación, el clima y la hora,
+y la música del menú y de la partida. Tiene volúmenes por bus en Opciones, límite de voces y
+atenuación por distancia y zoom. Para agregar sonidos, especies o climas nuevos, ver
+[docs/sonido.md](docs/sonido.md).
+
 ## Vista
 
 `scenes/world/ecosystem_view.gd` dibuja terreno, fuentes y cuervos, tiñe por estación y oscurece de
@@ -195,6 +203,7 @@ godot --headless --path . -s res://tests/test_history.gd
 godot --headless --path . -s res://tests/test_climate.gd
 godot --headless --path . -s res://tests/test_persistence.gd
 godot --headless --path . -s res://tests/test_layout.gd
+godot --headless --path . -s res://tests/test_audio.gd
 ```
 
 Revisión de todos los scripts (errores y, con `tools/lint_override.cfg` copiado como `override.cfg`,

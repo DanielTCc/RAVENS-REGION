@@ -1,3 +1,4 @@
+class_name WeatherLayer
 extends Node2D
 ## Partículas de clima en pantalla (lluvia, nieve, hojas en otoño). Solo
 ## visual: no usa el RNG de la simulación. Usa
@@ -73,6 +74,13 @@ func _draw() -> void:
 					draw_texture_rect_region(_tex, Rect2(p, Vector2(8, 8)), Rect2(frame * 8, 0, 8, 8))
 				else:
 					draw_rect(Rect2(p, Vector2(2, 1)), Color(0.8, 0.45, 0.15, 0.9))
-	@warning_ignore("integer_division")
-	if weather == &"storm" and int(Time.get_ticks_msec() / 100) % 97 == 0:
+	if weather == &"storm" and lightning_window() != -1:
 		draw_rect(Rect2(Vector2.ZERO, get_viewport_rect().size), Color(1, 1, 1, 0.25))  # relámpago
+
+
+## Número de la ventana de 100 ms en que cae un rayo, o -1 si ahora no hay
+## rayo. Lo usa también el sonido para que el trueno siga al relámpago.
+static func lightning_window() -> int:
+	@warning_ignore("integer_division")
+	var w := int(Time.get_ticks_msec() / 100)
+	return w if w % 97 == 0 else -1

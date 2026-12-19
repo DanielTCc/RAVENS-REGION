@@ -1,0 +1,71 @@
+[gd_resource type="Resource" script_class="AmbienceSet" format=3]
+
+[ext_resource type="Script" path="res://src/audio/ambience_layer.gd" id="1_1b2ky"]
+[ext_resource type="Script" path="res://src/audio/ambience_set.gd" id="2_i8lhq"]
+
+[sub_resource type="Resource" id="Resource_ffwpp"]
+script = ExtResource("1_1b2ky")
+id = &"birds_day"
+path = "res://assets/audio/ambient/birds_day.ogg"
+volume_db = -8.0
+seasons = Array[int]([0, 1])
+weathers = Array[StringName]([&"clear", &"cloudy"])
+time_of_day = 1
+
+[sub_resource type="Resource" id="Resource_awaxu"]
+script = ExtResource("1_1b2ky")
+id = &"autumn_wind"
+path = "res://assets/audio/ambient/autumn_wind.ogg"
+volume_db = -9.0
+seasons = Array[int]([2])
+weathers = Array[StringName]([&"clear", &"cloudy", &"snow"])
+time_of_day = 1
+
+[sub_resource type="Resource" id="Resource_1367m"]
+script = ExtResource("1_1b2ky")
+id = &"winter_wind"
+path = "res://assets/audio/ambient/winter_wind.ogg"
+volume_db = -10.0
+seasons = Array[int]([3])
+
+[sub_resource type="Resource" id="Resource_o4s4c"]
+script = ExtResource("1_1b2ky")
+id = &"crickets_night"
+path = "res://assets/audio/ambient/crickets_night.ogg"
+volume_db = -10.0
+seasons = Array[int]([0, 1])
+weathers = Array[StringName]([&"clear", &"cloudy"])
+time_of_day = 2
+
+[sub_resource type="Resource" id="Resource_4tcbg"]
+script = ExtResource("1_1b2ky")
+id = &"night_calm"
+path = "res://assets/audio/ambient/night_calm.ogg"
+volume_db = -10.0
+seasons = Array[int]([2, 3])
+weathers = Array[StringName]([&"clear", &"cloudy"])
+time_of_day = 2
+
+[sub_resource type="Resource" id="Resource_i5bel"]
+script = ExtResource("1_1b2ky")
+id = &"rain"
+path = "res://assets/audio/ambient/rain.ogg"
+weathers = Array[StringName]([&"rain"])
+
+[sub_resource type="Resource" id="Resource_h0gcj"]
+script = ExtResource("1_1b2ky")
+id = &"storm"
+path = "res://assets/audio/ambient/storm.ogg"
+volume_db = -4.0
+weathers = Array[StringName]([&"storm"])
+
+[sub_resource type="Resource" id="Resource_uulub"]
+script = ExtResource("1_1b2ky")
+id = &"snow"
+path = "res://assets/audio/ambient/snow.ogg"
+volume_db = -10.0
+weathers = Array[StringName]([&"snow"])
+
+[resource]
+script = ExtResource("2_i8lhq")
+layers = Array[ExtResource("1_1b2ky")]([SubResource("Resource_ffwpp"), SubResource("Resource_awaxu"), SubResource("Resource_1367m"), SubResource("Resource_o4s4c"), SubResource("Resource_4tcbg"), SubResource("Resource_i5bel"), SubResource("Resource_h0gcj"), SubResource("Resource_uulub")])

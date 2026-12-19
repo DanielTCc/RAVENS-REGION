@@ -12,6 +12,12 @@ var show_debug := true
 var start_speed := 1
 var camera_follow := true
 var show_hints := true
+## Volúmenes de 0 a 1 (los aplica el autoload Audio a cada bus).
+var volume_master := 0.8
+var volume_music := 0.6
+var volume_ambience := 0.7
+var volume_sfx := 0.8
+var volume_ui := 0.7
 
 
 func _ready() -> void:
@@ -28,6 +34,11 @@ func load_settings() -> void:
 	start_speed = cfg.get_value("juego", "velocidad_inicial", start_speed)
 	camera_follow = cfg.get_value("juego", "camara_sigue", camera_follow)
 	show_hints = cfg.get_value("juego", "sugerencias", show_hints)
+	volume_master = cfg.get_value("sonido", "general", volume_master)
+	volume_music = cfg.get_value("sonido", "musica", volume_music)
+	volume_ambience = cfg.get_value("sonido", "ambiente", volume_ambience)
+	volume_sfx = cfg.get_value("sonido", "efectos", volume_sfx)
+	volume_ui = cfg.get_value("sonido", "interfaz", volume_ui)
 
 
 func save() -> void:
@@ -37,6 +48,11 @@ func save() -> void:
 	cfg.set_value("juego", "velocidad_inicial", start_speed)
 	cfg.set_value("juego", "camara_sigue", camera_follow)
 	cfg.set_value("juego", "sugerencias", show_hints)
+	cfg.set_value("sonido", "general", volume_master)
+	cfg.set_value("sonido", "musica", volume_music)
+	cfg.set_value("sonido", "ambiente", volume_ambience)
+	cfg.set_value("sonido", "efectos", volume_sfx)
+	cfg.set_value("sonido", "interfaz", volume_ui)
 	cfg.save(PATH)
 
 

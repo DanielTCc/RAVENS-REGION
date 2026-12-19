@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SoundCue" format=3]
+
+[ext_resource type="Script" path="res://src/audio/sound_cue.gd" id="1_4rl6p"]
+
+[resource]
+script = ExtResource("1_4rl6p")
+id = &"bush_empty"
+folder = "res://assets/audio/sfx/world"
+prefix = "bush_empty"
+volume_db = -10.0
+priority = 0
+max_instances = 2
+cooldown = 0.5
