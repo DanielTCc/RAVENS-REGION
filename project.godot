@@ -14,7 +14,7 @@ config/name="Ravens Region"
 config/description="Simulación de ecosistema 2D con un cuervo autónomo."
 run/main_scene="res://scenes/menu/title_screen.tscn"
 config/quit_on_go_back=false
-config/version="0.1.0"
+config/version="0.2.0"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://assets/icons/icon.png"
 

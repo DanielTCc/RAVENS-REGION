@@ -3,7 +3,7 @@ extends Node2D
 ## del jugador (estilo "caja de arena"). La simulación vive en EcosystemView;
 ## aquí solo se traduce la entrada (mouse, teclado o táctil) a órdenes.
 
-enum Tool { INSPECT, BUSH, WATER, ERASE, CROW }
+enum Tool { INSPECT, BUSH, WATER, ERASE, CROW, LIGHTNING }
 
 ## Velocidades disponibles (0 = pausa). Teclas 1..6 o los botones.
 const SPEEDS := [0.0, 1.0, 2.0, 5.0, 20.0, 50.0]
@@ -13,18 +13,23 @@ const TOOL_LABELS := {
 	Tool.BUSH: "Arbusto",
 	Tool.WATER: "Agua",
 	Tool.ERASE: "Borrar",
-	Tool.CROW: "Cuervo",
+	Tool.CROW: "Criaturas",
+	Tool.LIGHTNING: "Rayo",
 }
 const TOOL_HINTS := {
-	Tool.INSPECT: "Toca un cuervo o una fuente para ver su estado. Arrastra para mover la cámara.",
+	Tool.INSPECT: "Toca un cuervo, un animal o una fuente para ver su estado. Arrastra para mover la cámara.",
 	Tool.BUSH: "Toca una celda libre para plantar un arbusto.",
 	Tool.WATER: "Toca una celda libre para crear una charca.",
 	Tool.ERASE: "Toca una fuente para quitarla.",
-	Tool.CROW: "Toca una celda transitable para soltar un cuervo nuevo.",
+	Tool.CROW: "Elige una criatura y toca el mapa para soltarla.",
+	Tool.LIGHTNING: "Toca un animal o un cuervo para fulminarlo con un rayo del cielo.",
 }
 const PauseMenu := preload("res://scenes/ui/pause_menu.gd")
 const TITLE_SCENE := "res://scenes/menu/title_screen.tscn"
 const HistoryPanel := preload("res://scenes/ui/history_panel.gd")
+const InspectPanel := preload("res://scenes/ui/inspect_panel.gd")
+## Índice del ícono de la ficha en hud_icons.png.
+const HUD_ICON_SHEET := 4
 const MAX_ZOOM := 4.0
 const DRAG_THRESHOLD := 4.0
 
@@ -58,12 +63,19 @@ var _climate_icons: HBoxContainer
 var _season_rect: TextureRect
 var _weather_rect: TextureRect
 var _history: PanelContainer
+## Ficha del organismo seleccionado (estadísticas y lo que sabe).
+var _sheet: PanelContainer
 var _pause_menu: Control
 var _follow_btn: Button
 var _speed_before_menu := 1
 var _top_box: HBoxContainer
 var _speed_box: HBoxContainer
 var _tool_box: BoxContainer
+## Paleta de criaturas (estilo "dios"): aparece junto a la herramienta Criaturas.
+var _species_box: BoxContainer
+var _species_buttons := {}  # especie -> Button
+## Especie que suelta la herramienta Criaturas.
+var spawn_species: StringName = &"crow"
 ## Franjas de pantalla tapadas por la interfaz (arriba, abajo): el mapa se
 ## encuadra en el espacio libre entre ellas.
 var _insets := Vector2.ZERO
@@ -123,7 +135,7 @@ func _build_ui() -> void:
 	menu_btn.pressed.connect(open_pause_menu)
 	_top_box.add_child(menu_btn)
 	_follow_btn = _make_button("Seguir", null, UiTheme.hud_icon(UiTheme.HudIcon.FOLLOW))
-	_follow_btn.tooltip_text = "La cámara sigue al cuervo seleccionado (F)"
+	_follow_btn.tooltip_text = "La cámara sigue al cuervo o animal seleccionado (F)"
 	_follow_btn.toggled.connect(func(on): follow_selected = on)
 	_top_box.add_child(_follow_btn)
 
@@ -143,11 +155,13 @@ func _build_ui() -> void:
 	_hud.add_child(_tool_box)
 	var tool_group := ButtonGroup.new()
 	for t in TOOL_LABELS:
-		var b := _make_button(TOOL_LABELS[t], tool_group, _icon(_tool_icons, t))
+		var b := _make_button(TOOL_LABELS[t], tool_group, _atlas_icon(_tool_icons, t))
 		b.tooltip_text = TOOL_LABELS[t]
 		b.pressed.connect(_set_tool.bind(t))
 		_tool_box.add_child(b)
 		_tool_buttons[t] = b
+
+	_build_species_palette()
 
 	# Botón de historial después de las herramientas, con un espacio.
 	var gap := Control.new()
@@ -158,6 +172,11 @@ func _build_ui() -> void:
 	hist_btn.tooltip_text = "Historia del cuervo (H)"
 	hist_btn.pressed.connect(toggle_history)
 	_tool_box.add_child(hist_btn)
+	var sheet_btn := _make_button("Ficha", null, _atlas_icon(_hud_icons, HUD_ICON_SHEET))
+	sheet_btn.toggle_mode = false
+	sheet_btn.tooltip_text = "Ficha: estadísticas y lo que sabe (I)"
+	sheet_btn.pressed.connect(toggle_sheet)
+	_tool_box.add_child(sheet_btn)
 
 	_history = HistoryPanel.new()
 	_history.theme = _theme
@@ -165,6 +184,13 @@ func _build_ui() -> void:
 	_history.hide()
 	_history.set_close_icon(_icon(_hud_icons, 3))
 	_hud.add_child(_history)
+
+	_sheet = InspectPanel.new()
+	_sheet.theme = _theme
+	_sheet.view = _view
+	_sheet.hide()
+	_sheet.set_close_icon(_icon(_hud_icons, 3))
+	_hud.add_child(_sheet)
 
 	_pause_menu = PauseMenu.new()
 	_pause_menu.hide()
@@ -205,11 +231,14 @@ func _layout() -> void:
 	_tool_box.vertical = true
 	_tool_box.reset_size()
 	_tool_box.position = Vector2(vs.x - 4 - _tool_box.size.x, 2 + bs + 4)
+	_place_species_palette()
 	_hint.visible = Settings.show_hints
 	_hint.position = Vector2(4, label_h + 2)
 	var hist_top := label_h + 14
 	_history.position = Vector2(4, hist_top)
 	_history.size = Vector2(minf(320, _tool_box.position.x - 12), vs.y - hist_top - 44)
+	_sheet.position = _history.position
+	_sheet.size = _history.size
 	_place_status()
 	_update_zoom_limits()
 	_clamp_camera()
@@ -274,15 +303,44 @@ func load_from_slot(slot: int) -> void:
 		return
 	Audio.play_ui(&"ui_load")
 	_history.hide()
+	_sheet.hide()
 	Simulation.load_game(r.data)
 	_speed_before_menu = 0
 	close_pause_menu()
+
+
+## Ícono [param index] de una tira, o null si la tira todavía no lo tiene
+## (el botón muestra texto mientras tanto).
+static func _atlas_icon(atlas: Texture2D, index: int) -> Texture2D:
+	if atlas == null or (index + 1) * UiTheme.ICON_SIZE > atlas.get_width():
+		return null
+	return _icon(atlas, index)
+
+
+func _selected_or_first() -> CrowState:
+	var crow: CrowState = _view.selected_crow
+	if crow == null:
+		var living: Array[CrowState] = _view.ecosystem.living_crows()
+		crow = living[0] if not living.is_empty() else (_view.ecosystem.crows[0] if not _view.ecosystem.crows.is_empty() else null)
+		_view.selected_crow = crow
+	return crow
+
+
+func toggle_sheet() -> void:
+	if _sheet.visible:
+		_sheet.hide()
+		return
+	var o := _selected_or_first()
+	if o != null:
+		_history.hide()
+		_sheet.show_for(o)
 
 
 func toggle_history() -> void:
 	if _history.visible:
 		_history.hide()
 		return
+	_sheet.hide()
 	var crow: CrowState = _view.selected_crow
 	if crow == null:
 		var living: Array[CrowState] = _view.ecosystem.living_crows()
@@ -322,8 +380,81 @@ func _set_speed(index: int) -> void:
 func _set_tool(t: Tool) -> void:
 	tool = t
 	_tool_buttons[t].set_pressed_no_signal(true)
-	_hint.text = TOOL_HINTS[t]
+	_hint.text = TOOL_HINTS[t] if t != Tool.CROW else _spawn_hint()
 	_view.preview_pos = Vector2.INF
+	if _species_box != null:
+		_species_box.visible = t == Tool.CROW
+		_place_species_palette()
+
+
+# --- Criaturas ----------------------------------------------------------------
+
+## Especies que se pueden soltar: el cuervo y las del mundo, en ese orden.
+## Cada una: {"id", "name", "def", "icon"}.
+func spawnable_species() -> Array[Dictionary]:
+	var out: Array[Dictionary] = [{"id": &"crow", "name": "Cuervo", "def": _view.setup.crow_def,
+			"icon": _icon(_tool_icons, Tool.CROW)}]
+	for spawn in _view.setup.animal_spawns:
+		if spawn == null or spawn.def == null:
+			continue
+		var d: AnimalDef = spawn.def
+		out.append({"id": d.species_id, "name": d.display_name, "def": d, "icon": _species_icon(d)})
+	return out
+
+
+## Primer cuadro (quieto) de la hoja del animal como ícono, o null si no existe.
+static func _species_icon(d: AnimalDef) -> Texture2D:
+	if d.sprite_sheet == "" or not ResourceLoader.exists(d.sprite_sheet):
+		return null
+	var at := AtlasTexture.new()
+	at.atlas = load(d.sprite_sheet)
+	at.region = Rect2(Vector2.ZERO, Vector2(d.frame_size))
+	return at
+
+
+func _build_species_palette() -> void:
+	_species_box = BoxContainer.new()
+	_species_box.vertical = true
+	_species_box.add_theme_constant_override("separation", 1)
+	_species_box.hide()
+	_hud.add_child(_species_box)
+	var group := ButtonGroup.new()
+	for sp in spawnable_species():
+		var b := _make_button(sp.name, group, sp.icon)
+		b.expand_icon = true
+		b.tooltip_text = "Soltar: %s" % sp.name
+		b.pressed.connect(set_spawn_species.bind(sp.id))
+		_species_box.add_child(b)
+		_species_buttons[sp.id] = b
+	set_spawn_species(spawn_species)
+
+
+func set_spawn_species(id: StringName) -> void:
+	if not _species_buttons.has(id):
+		return
+	spawn_species = id
+	_species_buttons[id].set_pressed_no_signal(true)
+	if tool == Tool.CROW and _hint != null:
+		_hint.text = _spawn_hint()
+
+
+func _spawn_hint() -> String:
+	for sp in spawnable_species():
+		if sp.id == spawn_species:
+			var where := "una celda transitable" if sp.id == &"crow" else "tierra firme"
+			return "Toca %s para soltar: %s. Elige otra criatura en la paleta." % [where, sp.name.to_lower()]
+	return TOOL_HINTS[Tool.CROW]
+
+
+## La paleta va a la izquierda de la columna de herramientas, alineada con el botón Criaturas.
+func _place_species_palette() -> void:
+	if _species_box == null or _tool_box == null or not _tool_buttons.has(Tool.CROW):
+		return
+	_species_box.reset_size()
+	var btn: Button = _tool_buttons[Tool.CROW]
+	var vs := get_viewport_rect().size
+	var y := minf(_tool_box.position.y + btn.position.y, vs.y - _species_box.size.y - 4)
+	_species_box.position = Vector2(_tool_box.position.x - 3 - _species_box.size.x, maxf(2.0, y))
 
 
 func _process(delta: float) -> void:
@@ -362,6 +493,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			follow_selected = not follow_selected
 		elif event.keycode == KEY_H:
 			toggle_history()
+		elif event.keycode == KEY_I:
+			toggle_sheet()
 		return
 	if event is InputEventMouseButton:
 		_on_mouse_button(event)
@@ -434,6 +567,9 @@ func _apply_tool(pos: Vector2) -> void:
 				follow_selected = true
 				if _history.visible:
 					_history.show_for(_view.selected_crow)
+				else:
+					_history.hide()
+					_sheet.show_for(_view.selected_crow)
 		Tool.BUSH:
 			_tool_feedback(_view.place_source(_view.setup.food_def, pos))
 		Tool.WATER:
@@ -441,8 +577,24 @@ func _apply_tool(pos: Vector2) -> void:
 		Tool.ERASE:
 			_tool_feedback(_view.erase_at(pos))
 		Tool.CROW:
-			_tool_feedback(_view.spawn_crow(pos))
+			_tool_feedback(_spawn_selected(pos))
+		Tool.LIGHTNING:
+			_view.strike(pos)
 	_update_preview(pos)
+
+
+func _spawn_def() -> CrowDef:
+	for sp in spawnable_species():
+		if sp.id == spawn_species:
+			return sp.def
+	return _view.setup.crow_def
+
+
+func _spawn_selected(pos: Vector2) -> bool:
+	var def := _spawn_def()
+	if def is AnimalDef:
+		return _view.spawn_animal(def, pos)
+	return _view.spawn_crow(pos)
 
 
 ## Si la herramienta no pudo actuar, un sonido de error (el acierto suena
@@ -459,8 +611,11 @@ func _update_preview(pos: Vector2) -> void:
 	var eco: EcosystemState = _view.ecosystem
 	var p := eco.snap_to_cell(pos)
 	_view.preview_pos = p
-	if tool == Tool.CROW:
-		_view.preview_ok = eco.grid == null or eco.grid.is_passable(eco.grid.world_to_cell(p))
+	if tool == Tool.LIGHTNING:
+		_view.preview_pos = pos
+		_view.preview_ok = _view.ecosystem.organism_at(pos, EcosystemState.LIGHTNING_RADIUS) != null
+	elif tool == Tool.CROW:
+		_view.preview_ok = _view.can_spawn(_spawn_def(), p)
 	else:
 		_view.preview_ok = eco.can_place_source(p)
 
@@ -529,6 +684,8 @@ func _clamp_camera() -> void:
 func _on_ticked(tick: int) -> void:
 	if _history != null:
 		_history.refresh()
+	if _sheet != null:
+		_sheet.refresh()
 	var climate_line := ""
 	var eco: EcosystemState = _view.ecosystem
 	if eco != null and eco.climate != null:

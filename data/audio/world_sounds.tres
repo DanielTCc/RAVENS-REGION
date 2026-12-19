@@ -10,6 +10,7 @@
 [ext_resource type="Resource" path="res://data/audio/cues/ui_load.tres" id="8_kj5wn"]
 [ext_resource type="Resource" path="res://data/audio/cues/ui_delete.tres" id="9_22hfl"]
 [ext_resource type="Resource" path="res://data/audio/cues/ui_error.tres" id="10_0r723"]
+[ext_resource type="Resource" path="res://data/audio/cues/lightning_strike.tres" id="11_7ynbd"]
 [ext_resource type="Script" path="res://src/audio/sound_rule.gd" id="11_wils3"]
 [ext_resource type="Resource" path="res://data/audio/cues/place_bush.tres" id="12_4fcab"]
 [ext_resource type="Resource" path="res://data/audio/cues/place_water.tres" id="13_fftwc"]
@@ -86,7 +87,12 @@ conditions = {
 }
 cue = ExtResource("19_sukl8")
 
+[sub_resource type="Resource" id="Resource_ylkur"]
+script = ExtResource("11_wils3")
+event_type = &"lightning_strike"
+cue = ExtResource("11_7ynbd")
+
 [resource]
 script = ExtResource("20_d8yik")
-rules = Array[ExtResource("11_wils3")]([SubResource("Resource_evbdb"), SubResource("Resource_em73b"), SubResource("Resource_7slgq"), SubResource("Resource_le80c"), SubResource("Resource_xtn8m"), SubResource("Resource_brr10"), SubResource("Resource_lvgj4"), SubResource("Resource_f8cip")])
-named = Array[ExtResource("1_c4oqu")]([ExtResource("2_7ynbd"), ExtResource("3_ylkur"), ExtResource("4_8vnqi"), ExtResource("5_f4dbw"), ExtResource("6_u6mnr"), ExtResource("7_swll5"), ExtResource("8_kj5wn"), ExtResource("9_22hfl"), ExtResource("10_0r723")])
+rules = Array[ExtResource("11_wils3")]([SubResource("Resource_evbdb"), SubResource("Resource_em73b"), SubResource("Resource_7slgq"), SubResource("Resource_le80c"), SubResource("Resource_xtn8m"), SubResource("Resource_brr10"), SubResource("Resource_lvgj4"), SubResource("Resource_f8cip"), SubResource("Resource_ylkur")])
+named = Array[ExtResource("1_c4oqu")]([ExtResource("2_7ynbd"), ExtResource("3_ylkur"), ExtResource("4_8vnqi"), ExtResource("5_f4dbw"), ExtResource("6_u6mnr"), ExtResource("7_swll5"), ExtResource("8_kj5wn"), ExtResource("9_22hfl"), ExtResource("10_0r723"), ExtResource("11_7ynbd")])

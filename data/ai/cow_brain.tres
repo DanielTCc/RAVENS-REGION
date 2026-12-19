@@ -1,0 +1,230 @@
+[gd_resource type="Resource" script_class="BrainDef" format=3]
+
+[ext_resource type="Script" path="res://src/ai/action_def.gd" id="1_xsrjp"]
+[ext_resource type="Script" path="res://src/ai/consideration_def.gd" id="2_h8ury"]
+[ext_resource type="Script" path="res://src/ai/response_curve.gd" id="3_mjvd2"]
+[ext_resource type="Script" path="res://src/ai/brain_def.gd" id="4_343uv"]
+
+[sub_resource type="Resource" id="Resource_eyomo"]
+script = ExtResource("3_mjvd2")
+type = 1
+k = 2.0
+
+[sub_resource type="Resource" id="Resource_u0gb6"]
+script = ExtResource("2_h8ury")
+input = &"need_drive"
+param = &"hunger"
+curve = SubResource("Resource_eyomo")
+label = "hambre"
+
+[sub_resource type="Resource" id="Resource_kitk7"]
+script = ExtResource("3_mjvd2")
+m = -0.5
+b = 1.0
+
+[sub_resource type="Resource" id="Resource_mghks"]
+script = ExtResource("2_h8ury")
+input = &"is_night"
+curve = SubResource("Resource_kitk7")
+label = "de noche come menos"
+
+[sub_resource type="Resource" id="Resource_u0a20"]
+script = ExtResource("1_xsrjp")
+id = &"graze"
+behavior = &"graze"
+param = &"hunger"
+momentum = 1.3
+considerations = Array[ExtResource("2_h8ury")]([SubResource("Resource_u0gb6"), SubResource("Resource_mghks")])
+
+[sub_resource type="Resource" id="Resource_bs4kr"]
+script = ExtResource("3_mjvd2")
+type = 1
+k = 2.0
+
+[sub_resource type="Resource" id="Resource_qc6al"]
+script = ExtResource("2_h8ury")
+input = &"need_drive"
+param = &"thirst"
+curve = SubResource("Resource_bs4kr")
+label = "sed"
+
+[sub_resource type="Resource" id="Resource_pbhkg"]
+script = ExtResource("2_h8ury")
+input = &"is_night"
+curve = SubResource("Resource_kitk7")
+label = "de noche busca menos"
+
+[sub_resource type="Resource" id="Resource_8dr1c"]
+script = ExtResource("1_xsrjp")
+id = &"drink"
+behavior = &"drink"
+param = &"thirst"
+momentum = 1.6
+considerations = Array[ExtResource("2_h8ury")]([SubResource("Resource_qc6al"), SubResource("Resource_pbhkg")])
+
+[sub_resource type="Resource" id="Resource_symck"]
+script = ExtResource("3_mjvd2")
+type = 1
+k = 2.0
+invert = true
+
+[sub_resource type="Resource" id="Resource_f86sm"]
+script = ExtResource("2_h8ury")
+input = &"need"
+param = &"hunger"
+curve = SubResource("Resource_symck")
+label = "panza llena"
+
+[sub_resource type="Resource" id="Resource_sdgf0"]
+script = ExtResource("3_mjvd2")
+type = 3
+c = 0.5
+invert = true
+
+[sub_resource type="Resource" id="Resource_cubym"]
+script = ExtResource("2_h8ury")
+input = &"is_night"
+curve = SubResource("Resource_sdgf0")
+label = "de día"
+
+[sub_resource type="Resource" id="Resource_mng4k"]
+script = ExtResource("1_xsrjp")
+id = &"ruminate"
+behavior = &"rest"
+param = &"energy"
+weight = 0.4
+momentum = 1.4
+considerations = Array[ExtResource("2_h8ury")]([SubResource("Resource_f86sm"), SubResource("Resource_cubym")])
+
+[sub_resource type="Resource" id="Resource_jevs3"]
+script = ExtResource("3_mjvd2")
+type = 3
+c = 0.5
+
+[sub_resource type="Resource" id="Resource_6qq01"]
+script = ExtResource("2_h8ury")
+input = &"is_night"
+curve = SubResource("Resource_jevs3")
+label = "es de noche"
+
+[sub_resource type="Resource" id="Resource_66iko"]
+script = ExtResource("3_mjvd2")
+m = 0.7
+b = 0.3
+
+[sub_resource type="Resource" id="Resource_1hgcl"]
+script = ExtResource("2_h8ury")
+input = &"need"
+param = &"energy"
+curve = SubResource("Resource_66iko")
+label = "sueño"
+
+[sub_resource type="Resource" id="Resource_0rp8p"]
+script = ExtResource("3_mjvd2")
+type = 1
+k = 4.0
+invert = true
+
+[sub_resource type="Resource" id="Resource_lhn8v"]
+script = ExtResource("2_h8ury")
+input = &"max_need"
+curve = SubResource("Resource_0rp8p")
+label = "no duerme con hambre o sed extremas"
+
+[sub_resource type="Resource" id="Resource_5mk4n"]
+script = ExtResource("1_xsrjp")
+id = &"sleep"
+behavior = &"rest"
+param = &"energy"
+weight = 0.85
+considerations = Array[ExtResource("2_h8ury")]([SubResource("Resource_6qq01"), SubResource("Resource_1hgcl"), SubResource("Resource_lhn8v")])
+
+[sub_resource type="Resource" id="Resource_sc4q0"]
+script = ExtResource("3_mjvd2")
+type = 1
+k = 2.0
+
+[sub_resource type="Resource" id="Resource_l4p1n"]
+script = ExtResource("2_h8ury")
+input = &"need"
+param = &"energy"
+curve = SubResource("Resource_sc4q0")
+label = "cansancio"
+
+[sub_resource type="Resource" id="Resource_jva5j"]
+script = ExtResource("1_xsrjp")
+id = &"rest"
+behavior = &"rest"
+param = &"energy"
+considerations = Array[ExtResource("2_h8ury")]([SubResource("Resource_l4p1n")])
+
+[sub_resource type="Resource" id="Resource_qifs1"]
+script = ExtResource("3_mjvd2")
+
+[sub_resource type="Resource" id="Resource_2gien"]
+script = ExtResource("2_h8ury")
+input = &"herd_distance"
+curve = SubResource("Resource_qifs1")
+label = "lejos de la manada"
+
+[sub_resource type="Resource" id="Resource_fyj2a"]
+script = ExtResource("2_h8ury")
+input = &"is_night"
+curve = SubResource("Resource_sdgf0")
+label = "solo de día"
+
+[sub_resource type="Resource" id="Resource_0p0bi"]
+script = ExtResource("1_xsrjp")
+id = &"follow_herd"
+behavior = &"follow_herd"
+weight = 0.9
+momentum = 1.5
+considerations = Array[ExtResource("2_h8ury")]([SubResource("Resource_2gien"), SubResource("Resource_fyj2a")])
+
+[sub_resource type="Resource" id="Resource_pfd3f"]
+script = ExtResource("3_mjvd2")
+m = 0.8
+b = 0.2
+
+[sub_resource type="Resource" id="Resource_ngftp"]
+script = ExtResource("2_h8ury")
+input = &"unexplored"
+curve = SubResource("Resource_pfd3f")
+label = "mapa sin explorar"
+
+[sub_resource type="Resource" id="Resource_vavuw"]
+script = ExtResource("2_h8ury")
+input = &"max_need"
+curve = SubResource("Resource_symck")
+label = "sin carencias"
+
+[sub_resource type="Resource" id="Resource_f1vwo"]
+script = ExtResource("2_h8ury")
+input = &"is_night"
+curve = SubResource("Resource_sdgf0")
+label = "solo de día"
+
+[sub_resource type="Resource" id="Resource_ixs76"]
+script = ExtResource("1_xsrjp")
+id = &"explore"
+behavior = &"explore"
+weight = 0.12
+considerations = Array[ExtResource("2_h8ury")]([SubResource("Resource_ngftp"), SubResource("Resource_vavuw"), SubResource("Resource_f1vwo")])
+
+[sub_resource type="Resource" id="Resource_i7pst"]
+script = ExtResource("2_h8ury")
+input = &"constant"
+curve = SubResource("Resource_qifs1")
+label = "siempre"
+
+[sub_resource type="Resource" id="Resource_tg4fs"]
+script = ExtResource("1_xsrjp")
+id = &"idle"
+behavior = &"idle"
+weight = 0.08
+considerations = Array[ExtResource("2_h8ury")]([SubResource("Resource_i7pst")])
+
+[resource]
+script = ExtResource("4_343uv")
+actions = Array[ExtResource("1_xsrjp")]([SubResource("Resource_u0a20"), SubResource("Resource_8dr1c"), SubResource("Resource_mng4k"), SubResource("Resource_5mk4n"), SubResource("Resource_jva5j"), SubResource("Resource_0p0bi"), SubResource("Resource_ixs76"), SubResource("Resource_tg4fs")])
+noise = 0.02

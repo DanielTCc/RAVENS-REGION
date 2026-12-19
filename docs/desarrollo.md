@@ -18,8 +18,16 @@ jugadores está en el [README](../README.md).
 - **Cámara**: rueda del mouse o pellizco para acercar; arrastrar (clic izquierdo con "Ver", o clic
   derecho/medio con cualquier herramienta, o un dedo) para moverse.
 - **Herramientas** (columna derecha): *Ver* selecciona un cuervo o una fuente y muestra su estado y su
-  memoria; *Arbusto* y *Agua* crean fuentes en una celda libre; *Borrar* quita una fuente; *Cuervo*
-  suelta un cuervo nuevo. Esc vuelve a *Ver*. Todo queda registrado como eventos de la simulación.
+  memoria; *Arbusto* y *Agua* crean fuentes en una celda libre; *Borrar* quita una fuente; *Criaturas*
+  abre una paleta (cuervo, vaca, caballo, oveja, gallina, con el primer cuadro de cada hoja como ícono)
+  y suelta la elegida donde se toque; los animales solo en tierra firme y su casa es ese lugar. Esc vuelve a *Ver*. Todo queda registrado como eventos de la simulación.
+- **Rayo** (herramienta): mata de un rayazo a los cuervos y animales que estén a menos de 12 unidades
+  del punto tocado (`EcosystemState.strike_lightning`, causa `lightning`), quema el pasto de la celda
+  y suena el chasquido (`lightning_strike`) seguido del trueno. Evento `lightning_strike`.
+- **Ficha** (botón o tecla I; se abre sola al tocar un animal con *Ver*): estado, necesidades, qué
+  piensa hacer (puntajes del decisor) y lo que sabe: fuentes que recuerda con su fiabilidad, cuánto
+  del mapa conoce, dónde duerme, su gallinero, el agua que recuerda, su manada y el pasto donde está
+  (`OrganismSheet`, `scenes/ui/inspect_panel.gd`).
 - **Menú de pausa**: Esc, el botón de menú o "atrás" en Android. Continuar, Opciones, Nuevo mundo,
   Menú principal y Salir.
 - **Historia** (botón o tecla H): la vida del cuervo seleccionado, del hecho más reciente al más
@@ -44,6 +52,7 @@ descarga con el botón *Setup Android Build*). Pasos completos en [docs/exportar
 src/core/            Reloj, RNG con semilla, tiempo del mundo, autoload Simulation
 src/world/           Mapa, biomas, recursos, clima, estaciones
 src/organisms/crow/  El cuervo: necesidades, percepción, memoria
+src/organisms/animals/ Vacas, caballos, ovejas y gallinas
 src/ai/              Toma de decisiones (utility AI, etc.)
 src/persistence/     Guardado/carga y registro histórico
 data/                Resources .tres de configuración (especies, biomas...)
@@ -134,6 +143,64 @@ El cuervo ya no conoce el mundo: cada tick sigue el ciclo
 
 Balance: ver "Estaciones y clima".
 
+## Otros animales: vacas, caballos, ovejas y gallinas
+
+Viven con el mismo ciclo que el cuervo (necesidades, percepción, memoria, decisor por utilidad,
+muerte) y suman conductas propias. `AnimalDef` extiende `CrowDef` y `AnimalState` extiende
+`CrowState` (`src/organisms/animals/`); el decisor y sus entradas siguen siendo datos.
+
+- **Datos**: `data/organisms/{cow,horse,sheep,chicken}.tres` y su decisor en
+  `data/ai/<especie>_brain.tres`. `EcosystemSetup.animal_spawns` (`AnimalSpawn`) dice cuántos
+  nacen, si en grupo y dónde (las gallinas cerca del agua, alrededor de su gallinero).
+- **Conductas** (`AnimalState`): `graze` (pastar o picotear; el pasto de cada celda se gasta y vuelve
+  a crecer en unos 2 días según la estación, guardado en `EcosystemState.pasture`), `drink` (beben
+  en la orilla de cualquier lago que vean o recuerden, sin vaciar las charcas de los cuervos),
+  `follow_herd`, `go_home` y `gallop` (explorar más rápido gastando más energía). Cada especie solo
+  recuerda las fuentes que puede usar (`usable_sources`: la gallina come bayas, la vaca no).
+- **Entradas nuevas del decisor** (`AnimalContext`): `herd_distance`, `far_from_home`, `pasture`,
+  `can_graze`.
+- **Especies**: la vaca pasta, bebe mucho y rumia echada con la panza llena; el caballo es rápido,
+  galopa cuando le sobra energía y duerme poco; la oveja no se separa del rebaño ni de noche; la
+  gallina picotea semillas y bayas, vuelve al gallinero y duerme en un árbol.
+- **Rendimiento**: los animales deciden cada 8 ticks y miran cada 6, escalonados por id
+  (`decide_interval_ticks`, `PerceptionDef.interval_ticks`); quietos o ya junto a su manada siguen
+  así hasta la próxima decisión. Cada decisión calcula una sola vez cada entrada, `unexplored` se
+  recalcula cada 30 ticks y los multiplicadores de clima de las necesidades una vez por tick.
+- **Eventos**: `animal_born`, `animal_died`. Igual que los del cuervo, nombran al organismo con la
+  clave `crow` (su id, único en el mundo), así la historia funciona igual para todos.
+- Balance (6 mundos, 28 días): sobreviven el 93 % de las vacas, todos los caballos, el 93 % de las
+  gallinas y el 72 % de las ovejas; las muertes son casi todas en invierno.
+
+## Dónde duermen
+
+`CrowDef.sleep_spot` dice dónde descansa cada especie: `tree` (el cuervo y la gallina, en el árbol
+más cercano dentro de `sleep_search_radius`) o `land` (tierra firme). **Nadie duerme en el agua**
+(`TerrainDef.is_water`): si está en una celda de agua, primero va a la orilla. Si no hay árbol cerca,
+no llega o está agotado, duerme en tierra firme. Los árboles salen de `WorldGrid.has_tree`
+(`TerrainDef.tree_one_in`), así la lógica y la vista ven los mismos. El que duerme en un árbol se
+dibuja en la copa.
+
+## Descomposición
+
+Al morir, el cuerpo queda en el mapa y se descompone (`CrowState.decomposition`, de 0 a 1) en
+`corpse_decay_ticks` (cuervo y gallina 3 días, oveja 6, vaca y caballo 10) a 15 °C. La velocidad
+se duplica cada 10 °C más (`EcosystemState.decomposition_rate`) y casi se detiene con helada. La
+vista usa 4 etapas (fresco, hinchado con moscas, restos, huesos; `assets/sprites/crow/crow_corpse.png`
+y la fila 4 de cada hoja de animal) y al final se desvanece. Evento `remains_gone`.
+
+## Sonidos de los animales
+
+Cada especie tiene su banco (`data/audio/animals/<especie>_sounds.tres`): voz al nacer o al soltarla y
+de vez en cuando quieta o caminando, al comer, y al morir. Las señales buscan
+`assets/audio/sfx/animals/<especie>/{call,eat,death}_N.wav`; si un archivo no está, no suena.
+
+## Sprites de los animales
+
+`assets/sprites/animals/<especie>.png`, mirando a la derecha, 4 columnas. Cuadros: vaca y caballo
+32x32, oveja 24x24, gallina 16x16. Filas: 0 quieto, 1 caminar, 2 comer o pastar, 3 dormir (2
+cuadros), 4 cadáver en 4 etapas. Ancla en las patas (`AnimalDef.sprite_anchor`). Sin el archivo se
+dibuja un marcador provisorio.
+
 ## Guardar y cargar
 
 - **Desde el juego**: menú de pausa → *Guardar partida* / *Cargar partida*. Hay 3 ranuras; para pisar una
@@ -145,6 +212,9 @@ Balance: ver "Estaciones y clima".
   `summary` para el menú, la ruta del `EcosystemSetup`, el estado de `Simulation` (reloj y flujos
   aleatorios, con los enteros de 64 bits como texto) y `EcosystemState.to_dict()`. Las definiciones
   (especie, recursos, terrenos) se guardan por id y se toman de los datos al cargar.
+- **Float exactos**: el lector de JSON de Godot redondea mal algunos números de 17 cifras, así que los
+  que no vuelven idénticos se guardan como `{"__f": "<8 bytes en base64>"}` (`exact_floats` y
+  `restore_floats`). Formato v3: animales, pasto comido, lugar de descanso y descomposición.
 - **Versiones**: `parse()` rechaza archivos de otro juego, dañados o de una versión más nueva, y
   `migrate()` trae los viejos al formato actual paso a paso. Al cambiar el formato hay que subir
   `SaveGame.VERSION` y agregar el paso en `migrate()`.
@@ -205,6 +275,7 @@ godot --headless --path . -s res://tests/test_climate.gd
 godot --headless --path . -s res://tests/test_persistence.gd
 godot --headless --path . -s res://tests/test_layout.gd
 godot --headless --path . -s res://tests/test_audio.gd
+godot --headless --path . -s res://tests/test_animals.gd
 ```
 
 Revisión de todos los scripts (errores y, con `tools/lint_override.cfg` copiado como `override.cfg`,
