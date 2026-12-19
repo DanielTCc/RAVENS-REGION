@@ -1,0 +1,68 @@
+[gd_resource type="Resource" script_class="AnimalDef" format=3]
+
+[ext_resource type="Resource" path="res://data/ai/horse_brain.tres" id="1_tvmft"]
+[ext_resource type="Script" path="res://src/organisms/memory/memory_def.gd" id="2_cln57"]
+[ext_resource type="Script" path="res://src/organisms/need_def.gd" id="3_ss17l"]
+[ext_resource type="Script" path="res://src/organisms/perception/perception_def.gd" id="4_cxnfu"]
+[ext_resource type="Script" path="res://src/organisms/animals/animal_def.gd" id="5_gjmht"]
+[ext_resource type="Resource" path="res://data/audio/animals/horse_sounds.tres" id="6_cln57"]
+
+[sub_resource type="Resource" id="Resource_dhq4r"]
+script = ExtResource("2_cln57")
+
+[sub_resource type="Resource" id="Resource_2u7ya"]
+script = ExtResource("3_ss17l")
+id = &"hunger"
+initial_value = 80.0
+decay_per_tick = 0.085
+urgent_threshold = 45.0
+
+[sub_resource type="Resource" id="Resource_lwyvs"]
+script = ExtResource("3_ss17l")
+id = &"thirst"
+initial_value = 95.0
+decay_per_tick = 0.12
+urgent_threshold = 45.0
+
+[sub_resource type="Resource" id="Resource_nf7vk"]
+script = ExtResource("3_ss17l")
+id = &"energy"
+initial_value = 90.0
+decay_per_tick = 0.04
+urgent_threshold = 25.0
+
+[sub_resource type="Resource" id="Resource_r0dky"]
+script = ExtResource("4_cxnfu")
+radius = 112.0
+interval_ticks = 6
+
+[resource]
+script = ExtResource("5_gjmht")
+name_prefix = "Caballo"
+graze_terrains = Array[StringName]([&"grass", &"dirt"])
+graze_per_tick = 0.7
+grass_bite = 0.012
+graze_step_ticks = 25
+herd_radius = 64.0
+herd_sense_radius = 240.0
+gallop_speed_mult = 2.2
+sprite_sheet = "res://assets/sprites/animals/horse.png"
+frame_size = Vector2i(32, 32)
+sprite_anchor = Vector2(16, 29)
+fallback_color = Color(0.38431373, 0.27058825, 0.18431373, 1)
+fallback_accent = Color(0.24705882, 0.1764706, 0.14117648, 1)
+species_id = &"horse"
+needs = Array[ExtResource("3_ss17l")]([SubResource("Resource_2u7ya"), SubResource("Resource_lwyvs"), SubResource("Resource_nf7vk")])
+perception = SubResource("Resource_r0dky")
+memory = SubResource("Resource_dhq4r")
+brain = ExtResource("1_tvmft")
+decide_interval_ticks = 8
+rest_recovery_per_tick = 0.7
+move_speed = 1.6
+move_energy_cost_per_tick = 0.03
+intake_per_tick = 3.0
+reach_distance = 6.0
+sleep_spot = &"land"
+corpse_decay_ticks = 14400
+display_name = "Caballo"
+sound_bank = ExtResource("6_cln57")

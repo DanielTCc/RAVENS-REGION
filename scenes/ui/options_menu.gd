@@ -26,7 +26,7 @@ func _init() -> void:
 	if not OS.has_feature("mobile"):
 		box.add_child(_check("Pantalla completa", "fullscreen"))
 	box.add_child(_check("Mostrar visión, caminos y recuerdos", "show_debug"))
-	box.add_child(_check("La cámara sigue al cuervo seleccionado", "camera_follow"))
+	box.add_child(_check("La cámara sigue al cuervo o animal seleccionado", "camera_follow"))
 	box.add_child(_check("Mostrar sugerencias de herramientas", "show_hints"))
 	var row := HBoxContainer.new()
 	row.add_child(UiTheme.plain_label("Velocidad al empezar", 10))

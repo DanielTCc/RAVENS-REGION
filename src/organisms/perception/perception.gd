@@ -34,6 +34,7 @@ static func observe(source: ResourceSource, tick: int) -> Dictionary:
 	return {
 		"source_id": source.id,
 		"kind": source.def.satisfies,
+		"def": source.def.id,
 		"position": source.position,
 		"amount": source.amount,
 		"capacity": source.def.capacity,

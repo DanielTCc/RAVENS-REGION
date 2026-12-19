@@ -1,0 +1,64 @@
+[gd_resource type="Resource" script_class="AnimalDef" format=3]
+
+[ext_resource type="Resource" path="res://data/ai/cow_brain.tres" id="1_dsane"]
+[ext_resource type="Script" path="res://src/organisms/memory/memory_def.gd" id="2_xm53p"]
+[ext_resource type="Script" path="res://src/organisms/need_def.gd" id="3_wdto7"]
+[ext_resource type="Script" path="res://src/organisms/perception/perception_def.gd" id="4_wm10d"]
+[ext_resource type="Script" path="res://src/organisms/animals/animal_def.gd" id="5_wb6vy"]
+[ext_resource type="Resource" path="res://data/audio/animals/cow_sounds.tres" id="6_xm53p"]
+
+[sub_resource type="Resource" id="Resource_2uh2v"]
+script = ExtResource("2_xm53p")
+
+[sub_resource type="Resource" id="Resource_n3pco"]
+script = ExtResource("3_wdto7")
+id = &"hunger"
+initial_value = 80.0
+decay_per_tick = 0.07
+urgent_threshold = 45.0
+
+[sub_resource type="Resource" id="Resource_3y7t7"]
+script = ExtResource("3_wdto7")
+id = &"thirst"
+initial_value = 95.0
+decay_per_tick = 0.13
+urgent_threshold = 45.0
+
+[sub_resource type="Resource" id="Resource_v163g"]
+script = ExtResource("3_wdto7")
+id = &"energy"
+initial_value = 90.0
+decay_per_tick = 0.035
+urgent_threshold = 25.0
+
+[sub_resource type="Resource" id="Resource_164ye"]
+script = ExtResource("4_wm10d")
+interval_ticks = 6
+
+[resource]
+script = ExtResource("5_wb6vy")
+name_prefix = "Vaca"
+graze_terrains = Array[StringName]([&"grass", &"forest_floor"])
+graze_step_ticks = 40
+herd_radius = 48.0
+herd_sense_radius = 200.0
+sprite_sheet = "res://assets/sprites/animals/cow.png"
+frame_size = Vector2i(32, 32)
+sprite_anchor = Vector2(16, 29)
+fallback_color = Color(0.8392157, 0.8117647, 0.68235296, 1)
+fallback_accent = Color(0.12941177, 0.13725491, 0.18431373, 1)
+species_id = &"cow"
+needs = Array[ExtResource("3_wdto7")]([SubResource("Resource_n3pco"), SubResource("Resource_3y7t7"), SubResource("Resource_v163g")])
+perception = SubResource("Resource_164ye")
+memory = SubResource("Resource_2uh2v")
+brain = ExtResource("1_dsane")
+decide_interval_ticks = 8
+rest_recovery_per_tick = 0.4
+move_speed = 0.9
+move_energy_cost_per_tick = 0.04
+intake_per_tick = 3.0
+reach_distance = 6.0
+sleep_spot = &"land"
+corpse_decay_ticks = 14400
+display_name = "Vaca"
+sound_bank = ExtResource("6_xm53p")

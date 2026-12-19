@@ -11,7 +11,7 @@ extends RefCounted
 ## Cuando cambie el formato: subir [constant VERSION] y agregar el paso en migrate().
 
 const FORMAT := "ravens_region_save"
-const VERSION := 2
+const VERSION := 3
 const SLOT_COUNT := 3
 const DIR := "user://partidas"
 const DEFAULT_SETUP := "res://data/worlds/prototype.tres"
@@ -34,10 +34,11 @@ static func capture(eco: EcosystemState, sim_state: Dictionary, setup_path: Stri
 			"seed": str(sim_state.get("rng", {}).get("world_seed", 0)),
 			"crows_alive": eco.living_crows().size(),
 			"crows_total": eco.crows.size(),
+			"animals_alive": eco.living_animals().size(),
 		},
 		"setup": setup_path,
 		"simulation": _sim_to_json_safe(sim_state),
-		"world": eco.to_dict(),
+		"world": exact_floats(eco.to_dict()),
 	}
 
 
@@ -65,7 +66,42 @@ static func parse(text: String) -> Dictionary:
 	if not (data.get("world") is Dictionary) or not (data.get("simulation") is Dictionary):
 		return _fail("A la partida le faltan datos.")
 	data = migrate(data)
+	data.world = restore_floats(data.world)
 	return {"ok": true, "error": "", "data": data}
+
+
+## El lector de JSON de Godot redondea mal cerca del 10 % de los números con
+## 17 cifras, y un mundo cargado tiene que seguir exactamente igual. Los float
+## que no vuelven idénticos se guardan como {"__f": "<8 bytes en base64>"}; los
+## demás quedan legibles.
+static func exact_floats(v: Variant) -> Variant:
+	if v is float:
+		if JSON.stringify(v, "", true, true).to_float() == v:
+			return v
+		return {"__f": Marshalls.raw_to_base64(PackedFloat64Array([v]).to_byte_array())}
+	if v is Dictionary:
+		var out := {}
+		for k in v:
+			out[k] = exact_floats(v[k])
+		return out
+	if v is Array:
+		return v.map(func(x): return exact_floats(x))
+	return v
+
+
+## Inverso de [method exact_floats].
+static func restore_floats(v: Variant) -> Variant:
+	if v is Dictionary:
+		if v.size() == 1 and v.has("__f") and v.__f is String:
+			var raw := Marshalls.base64_to_raw(v.__f)
+			return raw.to_float64_array()[0] if raw.size() == 8 else 0.0
+		var out := {}
+		for k in v:
+			out[k] = restore_floats(v[k])
+		return out
+	if v is Array:
+		return v.map(func(x): return restore_floats(x))
+	return v
 
 
 ## Trae una partida de una versión anterior al formato actual, paso a paso.
@@ -77,6 +113,12 @@ static func migrate(data: Dictionary) -> Dictionary:
 				# v2 agrega estaciones y clima: sin estado guardado, el clima
 				# arranca despejado y se sortea en el próximo tick.
 				data.world["climate"] = {}
+			2:
+				# v3 agrega otros animales, el pasto comido, el lugar de
+				# descanso y la descomposición de los cuerpos. Las partidas
+				# viejas siguen sin animales.
+				data.world["animals"] = []
+				data.world["pasture"] = []
 			_:
 				pass
 		version += 1

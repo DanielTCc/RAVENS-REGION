@@ -43,6 +43,7 @@ func _process(_delta: float) -> bool:
 		_size_index += 1
 		_check_camera_limits()
 		_check_menus_follow_resize()
+		_check_creature_tool()
 		# Volver al menú principal no debe dejar conexiones colgando en la vista.
 		_main.get_tree().change_scene_to_file("res://scenes/menu/title_screen.tscn")
 	elif _size_index == SIZES.size() + 1 and current_scene != null and current_scene != _main:
@@ -125,6 +126,42 @@ func _check_camera_limits() -> void:
 		_main._zoom_at(Vector2(100, 100), 0.5)
 	_check(is_equal_approx(_main._camera.zoom.x, _main._min_zoom), "el zoom se detiene en el mínimo")
 	_check(_main._view.world_rect().grow(0.5).encloses(_visible_world()), "y tampoco sale del mapa sin zoom")
+
+
+func _check_creature_tool() -> void:
+	print("Herramienta Criaturas: elegir especie y soltarla")
+	_main._set_tool(_main.Tool.CROW)
+	var box: Control = _main._species_box
+	_check(box.visible and _main._species_buttons.size() == 5, "paleta con 5 criaturas (%d)" % _main._species_buttons.size())
+	_check(_inside(box.get_global_rect(), _view_size()), "la paleta queda dentro de la pantalla")
+	_check(not box.get_global_rect().intersects(_main._tool_box.get_global_rect()), "y no tapa las herramientas")
+	_check(not box.get_global_rect().intersects(_main._speed_box.get_global_rect()), "ni los botones de velocidad")
+	if _main._portrait:
+		_check(box.get_global_rect().end.y <= _view_size().y - _main._insets.y + 0.5, "ni el estado de abajo")
+	var eco: EcosystemState = _main._view.ecosystem
+	var water: Vector2 = eco.grid.cell_to_world(eco.grid.cells_with_terrain([&"shallow_water"])[0])
+	var grass: Vector2 = eco.grid.cell_to_world(eco.grid.cells_with_terrain([&"grass"])[0])
+	_main.set_spawn_species(&"cow")
+	var before := eco.animals.size()
+	_check(not _main._spawn_selected(water), "una vaca no se suelta en el agua")
+	_check(_main._spawn_selected(grass) and eco.animals.size() == before + 1, "sí en el pasto")
+	_check(eco.animals[-1].def.species_id == &"cow" and _main._view.selected_crow == eco.animals[-1], "es una vaca y queda seleccionada")
+	_main.set_spawn_species(&"crow")
+	var crows := eco.crows.size()
+	_check(_main._spawn_selected(water) and eco.crows.size() == crows + 1, "el cuervo sí se puede soltar sobre el agua")
+	_main._set_tool(_main.Tool.INSPECT)
+	_check(not box.visible, "la paleta se oculta con otra herramienta")
+	print("Ficha y rayo")
+	var cow: CrowState = eco.animals[-1]
+	_main._apply_tool(cow.position)
+	_check(_main._sheet.visible and _main._sheet.organism == cow, "tocar un animal con Ver abre su ficha")
+	_check(_inside(_main._sheet.get_global_rect(), _view_size()), "la ficha queda dentro de la pantalla")
+	_main._set_tool(_main.Tool.LIGHTNING)
+	_main._apply_tool(cow.position)
+	_check(not cow.alive and cow.death_cause == &"lightning", "el rayo la mata")
+	_check(_main._sheet.visible, "la ficha sigue abierta y muestra que murió")
+	_main._set_tool(_main.Tool.INSPECT)
+	_main.toggle_sheet()
 
 
 func _check_menus_follow_resize() -> void:

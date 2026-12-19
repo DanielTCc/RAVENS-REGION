@@ -40,15 +40,13 @@ func _draw() -> void:
 	_draw_trees()
 
 
-## Árboles decorativos en parte del bosque (no afectan la simulación).
+## Árboles del bosque ([method WorldGrid.has_tree]): los que vuelan duermen en ellos.
 func _draw_trees() -> void:
 	if _tree == null:
 		return
 	for y in grid.height:
 		for x in grid.width:
-			if grid.get_terrain(Vector2i(x, y)).id != &"forest_floor":
-				continue
-			if absi((x * 92837111) ^ (y * 689287499)) % 5 != 0:
+			if not grid.has_tree(Vector2i(x, y)):
 				continue
 			var base := grid.cell_to_world(Vector2i(x, y)) + Vector2(0, grid.cell_size * 0.5)
 			draw_texture(_tree, base - Vector2(16, 32))

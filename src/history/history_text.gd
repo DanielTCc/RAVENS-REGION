@@ -1,9 +1,9 @@
 class_name HistoryText
 extends RefCounted
 ## Traduce los eventos de la simulación a frases en español para la historia
-## de cada cuervo. Es solo presentación: no cambia el estado del mundo.
+## de cada cuervo o animal. Es solo presentación: no cambia el estado del mundo.
 
-const NEED_NAMES := {"hunger": "hambre", "thirst": "sed", "energy": "agotamiento"}
+const NEED_NAMES := {"hunger": "hambre", "thirst": "sed", "energy": "agotamiento", "lightning": "un rayo"}
 const KIND_NAMES := {"hunger": "comida", "thirst": "agua", "energy": "descanso"}
 const INTENT_NAMES := {
 	"seek_hunger": "buscar comida",
@@ -12,10 +12,20 @@ const INTENT_NAMES := {
 	"sleep": "dormir",
 	"explore": "explorar",
 	"idle": "quedarse quieto",
+	"graze": "pastar",
+	"peck": "picotear semillas",
+	"drink": "ir a beber",
+	"ruminate": "rumiar",
+	"follow_herd": "volver con su manada",
+	"go_home": "volver al gallinero",
+	"gallop": "galopar",
 	"": "nada",
 }
 ## Eventos que cuentan la vida del cuervo sin el detalle de cada decisión.
-const IMPORTANT := ["crow_born", "crow_died", "source_discovered", "found_empty_source", "fed", "source_forgotten"]
+const IMPORTANT := ["crow_born", "crow_died", "animal_born", "animal_died", "remains_gone", "player_spawned",
+		"source_discovered", "found_empty_source", "fed", "source_forgotten"]
+## Eventos que se destacan en la historia (nacimiento, muerte, fin del cuerpo).
+const LIFE_EVENTS := ["crow_born", "crow_died", "animal_born", "animal_died", "remains_gone"]
 
 
 static func need_name(id) -> String:
@@ -42,10 +52,14 @@ static func events_for(eco: EcosystemState, crow_id: int, important_only: bool) 
 ## Frase en español para un evento, o "" si no se muestra.
 static func describe(e: Dictionary, eco: EcosystemState) -> String:
 	match e.type:
-		"crow_born":
+		"crow_born", "animal_born":
 			return "Nació %s." % e.get("name", "un cuervo")
-		"crow_died":
+		"crow_died", "animal_died":
 			return "Murió de %s a los %s." % [need_name(e.cause), age_text(int(e.age_ticks))]
+		"player_spawned":
+			return "Lo soltaste en el mundo."
+		"remains_gone":
+			return "Su cuerpo terminó de descomponerse."
 		"source_discovered":
 			return "Descubrió %s." % _source_phrase(eco, int(e.source), String(e.kind))
 		"source_forgotten":
@@ -53,6 +67,12 @@ static func describe(e: Dictionary, eco: EcosystemState) -> String:
 		"found_empty_source":
 			return "Llegó a %s y la encontró vacía." % _source_phrase(eco, int(e.source), String(e.get("kind", "")))
 		"fed":
+			if e.get("pasture", false):
+				var who := eco.get_organism(int(e.get("crow", -1)))
+				var graze_verb: String = who.def.graze_verb if who is AnimalState else "Pastó"
+				return "%s (+%d, quedó en %d)." % [graze_verb, int(e.gain), int(e.value)]
+			if int(e.get("source", -1)) == AnimalState.WATER_BODY:
+				return "Bebió en la orilla (+%d, quedó en %d)." % [int(e.gain), int(e.value)]
 			var verb := "Bebió" if e.need == "thirst" else "Comió"
 			return "%s en %s (+%d, quedó en %d)." % [verb, _source_phrase(eco, int(e.source), ""), int(e.gain), int(e.value)]
 		"decision":
@@ -81,9 +101,24 @@ static func age_text(ticks: int) -> String:
 	return "%d %s y %d h" % [days, "día" if days == 1 else "días", hours]
 
 
-## Resumen de la vida del cuervo.
+## Estado del cuerpo según cuánto se descompuso.
+static func remains_text(decomposition: float) -> String:
+	if decomposition >= 1.0:
+		return "ya no quedan restos"
+	if decomposition < 0.25:
+		return "cuerpo reciente"
+	if decomposition < 0.5:
+		return "cuerpo en descomposición"
+	if decomposition < 0.75:
+		return "quedan restos"
+	return "solo quedan huesos"
+
+
+## Resumen de la vida del cuervo o animal.
 static func summary(crow: CrowState) -> String:
 	var st := crow.stats
-	var state := "Vivo" if crow.alive else "Murió de %s" % need_name(crow.death_cause)
+	var state := "Vivo" if crow.alive else "Murió de %s (%s)" % [need_name(crow.death_cause), remains_text(crow.decomposition)]
+	if crow is AnimalState:
+		state = "%s · %s" % [crow.def.display_name, state]
 	return "%s · edad %s · comió %d veces, bebió %d · descubrió %d fuentes · %d veces encontró una vacía · recorrió %d casillas" % [
 		state, age_text(crow.age_ticks), st.meals, st.drinks, st.discovered, st.found_empty, int(st.distance / 16.0)]

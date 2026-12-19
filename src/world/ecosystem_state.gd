@@ -1,12 +1,18 @@
 class_name EcosystemState
 extends RefCounted
-## Estado completo de la simulación de necesidades: cuervos, fuentes y
-## registro de acontecimientos. Se avanza llamando a step(tick_index).
+## Estado completo de la simulación: cuervos, otros animales, fuentes, pasto
+## y registro de acontecimientos. Los eventos de un organismo (cuervo o
+## animal) lo nombran con la clave "crow" (su id, único en el mundo). Se avanza llamando a step(tick_index).
 ## No depende de nodos: la escena solo lo observa y lo dibuja.
 
 signal event_logged(event: Dictionary)
 
 var crows: Array[CrowState] = []
+## Vacas, caballos, ovejas, gallinas... (ver AnimalState).
+var animals: Array[AnimalState] = []
+## Pasto comido: celda (Vector2i) -> fracción que queda [0, 1). Las celdas que
+## no están tienen el pasto completo.
+var pasture: Dictionary = {}
 var sources: Array[ResourceSource] = []
 var events: Array[Dictionary] = []
 var current_tick: int = 0
@@ -19,6 +25,8 @@ var navigator: GridNavigator
 ## Estaciones y clima; null = sin efectos (mundos de prueba).
 var climate: ClimateState
 var _next_id: int = 1
+var _decay_tick := -1
+var _decay_cache := {}
 
 
 func set_grid(world_grid: WorldGrid) -> void:
@@ -60,13 +68,18 @@ func set_climate(climate_def: ClimateDef) -> void:
 
 
 ## Multiplicadores de decaimiento de las necesidades por estación y clima.
+## Son iguales para todos en el mismo tick: se calculan una vez por tick.
+## El diccionario devuelto es compartido: no modificarlo.
 func decay_multipliers(need_ids: Array) -> Dictionary:
-	var out := {}
 	if climate == null:
-		return out
+		return {}
+	if _decay_tick != current_tick:
+		_decay_tick = current_tick
+		_decay_cache = {}
 	for id in need_ids:
-		out[id] = climate.decay_mult(id, current_tick)
-	return out
+		if not _decay_cache.has(id):
+			_decay_cache[id] = climate.decay_mult(id, current_tick)
+	return _decay_cache
 
 
 ## Multiplicador del radio de percepción por el clima (1 sin clima).
@@ -89,6 +102,24 @@ func add_crow(def: CrowDef, pos: Vector2, crow_name: String = "") -> CrowState:
 	return crow
 
 
+## Agrega un animal. Su nombre es el prefijo de la especie y un número.
+func add_animal(def: AnimalDef, pos: Vector2, animal_name: String = "") -> AnimalState:
+	var animal := AnimalState.new(_next_id, def, pos)
+	animal.rng.seed = SimRng.derive_seed(seed, "animal_%d" % _next_id)
+	animals.append(animal)
+	_next_id += 1
+	if animal_name == "":
+		var same := 0
+		for a in animals:
+			if a.def == def:
+				same += 1
+		animal_name = "%s %d" % [def.name_prefix if def.name_prefix != "" else def.display_name, same]
+	animal.name = animal_name
+	log_event(&"animal_born", {"crow": animal.id, "name": animal.name, "species": String(def.species_id),
+			"x": pos.x, "y": pos.y})
+	return animal
+
+
 func add_source(def: ResourceDef, pos: Vector2) -> ResourceSource:
 	var source := ResourceSource.new(_next_id, def, pos)
 	_next_id += 1
@@ -106,8 +137,53 @@ func step(tick_index: int) -> void:
 		var mult := climate.regen_mult(source.def.satisfies, tick_index) if climate != null else 1.0
 		if source.tick(mult):
 			log_event(&"resource_regenerated", {"source": source.id})
+	_regrow_pasture(tick_index)
 	for crow in crows:
 		crow.tick(self, tick_index)
+	for animal in animals:
+		animal.tick(self, tick_index)
+
+
+# --- Pasto -------------------------------------------------------------------
+
+## Fracción del pasto completo que tarda en volver a crecer por tick (2 días).
+const GRASS_REGROW_PER_TICK := 1.0 / 2880.0
+
+
+## Pasto que queda en [param cell], de 0 a 1.
+func grass_at(cell: Vector2i) -> float:
+	return pasture.get(cell, 1.0)
+
+
+## Come hasta [param bite] del pasto de la celda. Devuelve lo que comió.
+func graze(cell: Vector2i, bite: float) -> float:
+	var g := grass_at(cell)
+	var taken := minf(bite, g)
+	if taken > 0.0:
+		pasture[cell] = g - taken
+	return taken
+
+
+## El pasto comido vuelve a crecer según la estación y el clima.
+func _regrow_pasture(tick_index: int) -> void:
+	if pasture.is_empty():
+		return
+	var mult := climate.regen_mult(&"hunger", tick_index) if climate != null else 1.0
+	for cell in pasture.keys():
+		var g: float = pasture[cell] + GRASS_REGROW_PER_TICK * mult
+		if g >= 1.0:
+			pasture.erase(cell)
+		else:
+			pasture[cell] = g
+
+
+## Velocidad relativa de descomposición de los cuerpos: se duplica cada 10 °C
+## sobre 15 °C y casi se detiene con helada.
+func decomposition_rate() -> float:
+	var t := climate.temperature(current_tick) if climate != null else 15.0
+	if t <= 0.0:
+		return 0.1
+	return clampf(pow(2.0, (t - 15.0) / 10.0), 0.15, 3.0)
 
 
 ## Quita una fuente del mundo (p. ej. el jugador la borra). Los cuervos que la
@@ -145,6 +221,66 @@ func source_at(pos: Vector2, radius: float) -> ResourceSource:
 			best_d = d
 			best = s
 	return best
+
+
+## Radio (unidades) en el que mata un rayo.
+const LIGHTNING_RADIUS := 12.0
+
+
+## Un rayo cae en [param pos]: mata a los que estén vivos a menos de
+## [param radius] y quema el pasto de la celda. Devuelve los que mató.
+func strike_lightning(pos: Vector2, radius: float = LIGHTNING_RADIUS, cause: StringName = &"player") -> Array[CrowState]:
+	log_event(&"lightning_strike", {"x": pos.x, "y": pos.y, "by": String(cause)})
+	var killed: Array[CrowState] = []
+	var r2 := radius * radius
+	for o in organisms():
+		if o.alive and o.position.distance_squared_to(pos) <= r2 and o.kill(self, &"lightning"):
+			killed.append(o)
+	if grid != null:
+		var cell := grid.world_to_cell(pos)
+		if grid.in_bounds(cell) and not grid.is_water(cell):
+			pasture[cell] = 0.0
+	return killed
+
+
+## Cuervo o animal más cercano a [param pos] dentro de [param radius] (sin
+## contar los que ya se descompusieron), o null.
+func organism_at(pos: Vector2, radius: float) -> CrowState:
+	var best: CrowState = null
+	var best_d := radius * radius
+	for c in organisms():
+		if c.remains_gone:
+			continue
+		var d := c.position.distance_squared_to(pos)
+		if d <= best_d:
+			best_d = d
+			best = c
+	return best
+
+
+## Cuervos y animales, en ese orden.
+func organisms() -> Array[CrowState]:
+	var out: Array[CrowState] = crows.duplicate()
+	out.append_array(animals)
+	return out
+
+
+func get_organism(organism_id: int) -> CrowState:
+	for c in crows:
+		if c.id == organism_id:
+			return c
+	for a in animals:
+		if a.id == organism_id:
+			return a
+	return null
+
+
+func living_animals() -> Array[AnimalState]:
+	var out: Array[AnimalState] = []
+	for a in animals:
+		if a.alive:
+			out.append(a)
+	return out
 
 
 ## Cuervo más cercano a [param pos] dentro de [param radius], o null.
@@ -205,6 +341,8 @@ func to_dict() -> Dictionary:
 		"seed": seed,
 		"next_id": _next_id,
 		"crows": crows.map(func(r): return r.to_dict()),
+		"animals": animals.map(func(a): return a.to_dict()),
+		"pasture": _pasture_to_array(),
 		"sources": sources.map(func(s): return s.to_dict()),
 		"events": events.duplicate(true),
 		"climate": climate.to_dict() if climate != null else {},
@@ -240,9 +378,30 @@ static func from_dict(data: Dictionary, setup: EcosystemSetup) -> EcosystemState
 		var crow := CrowState.new(int(c.get("id", 0)), setup.crow_def)
 		crow.load_dict(c)
 		eco.crows.append(crow)
+	for a in data.get("animals", []):
+		var adef := setup.animal_def(StringName(a.get("species", "")))
+		if adef == null:
+			push_warning("Animal de especie desconocida '%s': se omite." % a.get("species", ""))
+			continue
+		var animal := AnimalState.new(int(a.get("id", 0)), adef)
+		animal.load_dict(a)
+		eco.animals.append(animal)
+	var past: Array = data.get("pasture", [])
+	for i in range(0, past.size() - 2, 3):
+		eco.pasture[Vector2i(int(past[i]), int(past[i + 1]))] = float(past[i + 2])
 	for e in data.get("events", []):
 		eco.events.append(_integral_numbers(e))
 	return eco
+
+
+## Pasto comido como lista plana [x, y, valor, ...] en orden de celda.
+func _pasture_to_array() -> Array:
+	var cells := pasture.keys()
+	cells.sort_custom(func(a, b): return a.y < b.y or (a.y == b.y and a.x < b.x))
+	var out := []
+	for c in cells:
+		out.append_array([c.x, c.y, pasture[c]])
+	return out
 
 
 ## JSON lee todos los números como float; devuelve a int los que son enteros
