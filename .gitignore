@@ -20,3 +20,6 @@ Thumbs.db
 *.tmp
 .vscode/
 .idea/
+
+# Revisión estricta local (ver tools/lint_override.cfg)
+override.cfg

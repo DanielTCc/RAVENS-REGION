@@ -72,7 +72,9 @@ static func _source_phrase(eco: EcosystemState, source_id: int, kind: String) ->
 
 ## Duración en días y horas a partir de ticks.
 static func age_text(ticks: int) -> String:
+	@warning_ignore("integer_division")
 	var days := ticks / SimTime.TICKS_PER_DAY
+	@warning_ignore("integer_division")
 	var hours := (ticks % SimTime.TICKS_PER_DAY) / SimTime.TICKS_PER_HOUR
 	if days == 0:
 		return "%d h" % hours
