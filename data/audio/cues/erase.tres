@@ -7,5 +7,5 @@ script = ExtResource("1_tyjbt")
 id = &"erase"
 folder = "res://assets/audio/sfx/world"
 prefix = "erase"
-volume_db = -4.0
+volume_db = -6.0
 priority = 2

@@ -7,6 +7,6 @@ script = ExtResource("1_0ljhd")
 id = &"crow_peck"
 folder = "res://assets/audio/sfx/crow"
 prefix = "peck"
-volume_db = -9.0
+volume_db = -4.5
 priority = 0
 cooldown = 0.12
