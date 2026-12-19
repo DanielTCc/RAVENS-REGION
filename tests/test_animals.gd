@@ -60,6 +60,7 @@ func _small_world(w := 24, h := 12) -> EcosystemState:
 	for y in h:
 		for x in range(w - 5, w):
 			g.set_terrain(Vector2i(x, y), &"forest_floor")
+	g.generate_trees()
 	eco.set_grid(g)
 	return eco
 

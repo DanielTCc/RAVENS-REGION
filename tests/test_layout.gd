@@ -40,6 +40,7 @@ func _process(_delta: float) -> bool:
 		_check_camera_limits()
 		_check_menus_follow_resize()
 		_check_creature_tool()
+		_check_world_tools()
 		# Volver al menú principal no debe dejar conexiones colgando en la vista.
 		_main.get_tree().change_scene_to_file("res://scenes/menu/title_screen.tscn")
 	elif _size_index == SIZES.size() + 1 and current_scene != null and current_scene != _main:
@@ -144,6 +145,61 @@ func _check_creature_tool() -> void:
 	_check(_main._sheet.visible, "la ficha sigue abierta y muestra que murió")
 	_main._set_tool(_main.Tool.INSPECT)
 	_main.toggle_sheet()
+
+
+func _check_world_tools() -> void:
+	print("Paletas de plantas, líquidos y terreno")
+	var eco: EcosystemState = _main._view.ecosystem
+	var counts := {_main.Tool.PLANTS: 4, _main.Tool.LIQUIDS: 4, _main.Tool.TERRAIN: 5}
+	for t in counts:
+		_main._set_tool(t)
+		var box: Control = _main._palettes[t]
+		_check(box.visible and _main._palette_buttons[t].size() == counts[t],
+				"%s: paleta con %d opciones" % [_main.TOOL_LABELS[t], counts[t]])
+		_check(_inside(box.get_global_rect(), _view_size()), "%s: dentro de la pantalla" % _main.TOOL_LABELS[t])
+		_check(not box.get_global_rect().intersects(_main._tool_box.get_global_rect()), "%s: no tapa las herramientas" % _main.TOOL_LABELS[t])
+		for other in counts:
+			if other != t:
+				_check(not _main._palettes[other].visible, "%s: la otra paleta se oculta" % _main.TOOL_LABELS[t])
+	var grass_cells := eco.grid.cells_with_terrain([&"grass"])
+	var free: Array[Vector2i] = []
+	for c in grass_cells:
+		if eco.can_place_source(eco.grid.cell_to_world(c)) and eco.can_paint_terrain(eco.grid.cell_to_world(c), &"rock"):
+			free.append(c)
+	var spot: Vector2 = eco.grid.cell_to_world(free[0])
+	_main._set_tool(_main.Tool.PLANTS)
+	_main.set_palette_choice(_main.Tool.PLANTS, &"tree_1")
+	_main._apply_tool(spot)
+	_check(eco.grid.tree_species(free[0]) == 1, "Plantas: planta un pino")
+	_main._set_tool(_main.Tool.ERASE)
+	_main._apply_tool(spot)
+	_check(not eco.grid.has_tree(free[0]) and eco.grid.stumps.has(free[0]), "Borrar: lo tala")
+	_main._set_tool(_main.Tool.TERRAIN)
+	_main.set_palette_choice(_main.Tool.TERRAIN, &"sand")
+	_main._apply_tool(spot)
+	_check(eco.grid.get_terrain(free[0]).id == &"sand", "Terreno: pinta arena")
+	_main._set_tool(_main.Tool.LIQUIDS)
+	_main.set_palette_choice(_main.Tool.LIQUIDS, &"deep_water")
+	_main._apply_tool(spot)
+	_check(eco.grid.get_terrain(free[0]).id == &"deep_water", "Líquidos: pone agua profunda")
+	_main.set_palette_choice(_main.Tool.LIQUIDS, &"dry")
+	_main._apply_tool(spot)
+	_check(eco.grid.get_terrain(free[0]).id == &"shallow_water", "Líquidos: secar la vuelve poco profunda")
+	var spot2: Vector2 = eco.grid.cell_to_world(free[1])
+	var ponds := eco.sources.size()
+	_main.set_palette_choice(_main.Tool.LIQUIDS, &"pond")
+	_main._apply_tool(spot2)
+	_check(eco.sources.size() == ponds + 1 and eco.sources[-1].def.satisfies == &"thirst", "Líquidos: pone una charca")
+	_main._set_tool(_main.Tool.INSPECT)
+	var empty := Vector2i(-1, -1)
+	for c in free:
+		var w := eco.grid.cell_to_world(c)
+		if eco.organism_at(w, 10.0) == null and eco.source_at(w, 9.0) == null:
+			empty = c
+			break
+	_main._apply_tool(eco.grid.cell_to_world(empty))
+	_check(_main._view.selected_cell == empty and _main._view.cell_description(empty) != "", "Ver: tocar una celda vacía la describe")
+	_main._set_tool(_main.Tool.INSPECT)
 
 
 func _check_menus_follow_resize() -> void:

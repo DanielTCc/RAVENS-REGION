@@ -202,7 +202,7 @@ func remove_source(source_id: int, cause: StringName = &"player") -> bool:
 func can_place_source(pos: Vector2) -> bool:
 	if grid != null:
 		var cell := grid.world_to_cell(pos)
-		if not grid.is_passable(cell):
+		if not grid.is_passable(cell) or grid.has_tree(cell):
 			return false
 		for s in sources:
 			if grid.world_to_cell(s.position) == cell:
@@ -221,6 +221,116 @@ func source_at(pos: Vector2, radius: float) -> ResourceSource:
 			best_d = d
 			best = s
 	return best
+
+
+# --- Cambios del jugador en el terreno ----------------------------------------
+
+## Pincel especial de líquidos: seca el agua un paso (profunda -> poco
+## profunda -> orilla) y quita la charca de la celda.
+const DRY := &"dry"
+
+
+## True si el jugador puede poner [param terrain_id] (o [constant DRY]) en la
+## celda de [param pos]. La roca no se pone donde hay alguien o una fuente.
+func can_paint_terrain(pos: Vector2, terrain_id: StringName) -> bool:
+	if grid == null:
+		return false
+	var cell := grid.world_to_cell(pos)
+	if not grid.in_bounds(cell):
+		return false
+	var target := _paint_target(cell, terrain_id)
+	if target == &"" or target == grid.get_terrain(cell).id:
+		return terrain_id == DRY and _pond_in(cell) != null
+	var def := grid.terrain_def(target)
+	if not def.passable:
+		if _pond_in(cell) != null or _food_in(cell) != null:
+			return false
+		for o in organisms():
+			if o.alive and grid.world_to_cell(o.position) == cell:
+				return false
+	return true
+
+
+## Pone [param terrain_id] (o seca con [constant DRY]) en la celda de [param pos].
+## El agua ahoga el arbusto que había; el pasto comido de la celda se olvida.
+## Devuelve si cambió algo.
+func paint_terrain(pos: Vector2, terrain_id: StringName) -> bool:
+	if not can_paint_terrain(pos, terrain_id):
+		return false
+	var cell := grid.world_to_cell(pos)
+	var changed := false
+	if terrain_id == DRY:
+		var pond := _pond_in(cell)
+		if pond != null:
+			remove_source(pond.id)
+			changed = true
+	var target := _paint_target(cell, terrain_id)
+	if target != &"" and grid.paint_terrain(cell, target):
+		changed = true
+		pasture.erase(cell)
+		if navigator != null:
+			navigator.refresh_cell(cell)
+		var def := grid.terrain_def(target)
+		var food := _food_in(cell)
+		if food != null and (def.is_water or not def.passable):
+			remove_source(food.id, &"flood")
+	return changed
+
+
+## Terreno que deja el pincel en la celda ("" si no cambia nada).
+func _paint_target(cell: Vector2i, terrain_id: StringName) -> StringName:
+	if terrain_id != DRY:
+		return terrain_id if grid.has_terrain_id(terrain_id) else &""
+	match grid.get_terrain(cell).id:
+		&"deep_water":
+			return &"shallow_water"
+		&"shallow_water":
+			return &"sand"
+	return &""
+
+
+func _food_in(cell: Vector2i) -> ResourceSource:
+	for s in sources:
+		if s.def.satisfies != &"thirst" and grid.world_to_cell(s.position) == cell:
+			return s
+	return null
+
+
+func _pond_in(cell: Vector2i) -> ResourceSource:
+	for s in sources:
+		if s.def.satisfies == &"thirst" and grid.world_to_cell(s.position) == cell:
+			return s
+	return null
+
+
+## True si se puede plantar un árbol en [param pos]: tierra firme, sin árbol ni fuente.
+func can_plant_tree(pos: Vector2) -> bool:
+	if grid == null:
+		return false
+	var cell := grid.world_to_cell(pos)
+	return grid.can_hold_tree(cell) and not grid.has_tree(cell) \
+			and _food_in(cell) == null and _pond_in(cell) == null
+
+
+func plant_tree(pos: Vector2, species: int, cause: StringName = &"player") -> bool:
+	if not can_plant_tree(pos):
+		return false
+	var cell := grid.world_to_cell(pos)
+	if not grid.plant_tree(cell, species):
+		return false
+	log_event(&"tree_planted", {"x": cell.x, "y": cell.y, "species": species, "by": String(cause)})
+	return true
+
+
+## Tala el árbol de la celda de [param pos] (queda el tocón). Devuelve si había.
+func cut_tree(pos: Vector2, cause: StringName = &"player") -> bool:
+	if grid == null:
+		return false
+	var cell := grid.world_to_cell(pos)
+	if not grid.cut_tree(cell):
+		return false
+	log_event(&"tree_cut", {"x": cell.x, "y": cell.y, "by": String(cause)})
+	return true
 
 
 ## Radio (unidades) en el que mata un rayo.

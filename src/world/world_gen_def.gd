@@ -43,6 +43,7 @@ func generate(rng: RandomNumberGenerator) -> WorldGrid:
 			var e := elevation.get_noise_2d(x, y)
 			var m := moisture.get_noise_2d(x, y)
 			grid.set_terrain(Vector2i(x, y), _classify(e, m))
+	grid.generate_trees()
 	return grid
 
 

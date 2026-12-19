@@ -50,6 +50,19 @@ const ANIMAL_DEAD_ROW := 4
 const BUSH_SHEET := "res://assets/sprites/resources/berry_bush.png"
 ## Arbusto por estación: 4 filas (primavera..invierno) x 3 cuadros.
 const BUSH_SEASONS := "res://assets/sprites/resources/berry_bush_seasons.png"
+## Árboles: cuadros de 32x32; fila = especie * 4 + estación; columnas 0-1
+## vaivén con el viento y 2 tocón. El tronco está abajo al centro.
+const TREES_SHEET := "res://assets/sprites/props/trees.png"
+## Árbol único de respaldo (32x32) si todavía no existe la hoja de especies.
+const TREE_SINGLE := "res://assets/sprites/props/tree.png"
+const TREE_SHADOW := "res://assets/sprites/props/tree_shadow.png"
+const TREE_FRAME := Vector2(32, 32)
+## Milisegundos por cuadro del vaivén según el clima (más viento, más rápido).
+const TREE_SWAY_MS := {&"storm": 220, &"rain": 420, &"snow": 650}
+const TREE_SWAY_DEFAULT_MS := 800
+## Sin hoja de especies: tinte de la copa por especie y por estación.
+const TREE_SPECIES_TINT := [Color(1, 1, 1), Color(0.7, 0.88, 0.78), Color(1.12, 1.12, 0.92)]
+const TREE_SEASON_TINT := [Color(1.05, 1.08, 1.0), Color(1, 1, 1), Color(1.3, 0.85, 0.5), Color(0.9, 0.95, 1.1)]
 ## Oscurecimiento por clima (multiplica la luz del día).
 const WEATHER_LIGHT := {&"cloudy": Color(0.88, 0.88, 0.92), &"rain": Color(0.78, 0.8, 0.88), &"storm": Color(0.6, 0.62, 0.72), &"snow": Color(0.92, 0.94, 1.0)}
 const ANIM_MS_PER_FRAME := 160
@@ -73,6 +86,9 @@ var _crow_corpse: Texture2D
 var _animal_tex := {}
 var _bush_tex: Texture2D
 var _bush_seasons: Texture2D
+var _trees_tex: Texture2D
+var _tree_single: Texture2D
+var _tree_shadow: Texture2D
 var _weather_layer: Node2D
 var _markers: Texture2D
 var _facing := {}  # crow id -> 1 (derecha) / -1 (izquierda)
@@ -83,6 +99,8 @@ var _prev_pos := {}
 var selected_crow: CrowState
 ## Fuente seleccionada, o null.
 var selected_source: ResourceSource
+## Celda tocada cuando no había nadie ni fuente (muestra terreno y árbol).
+var selected_cell := Vector2i(-1, -1)
 ## Vista previa de la herramienta: celda bajo el cursor y si es válida.
 var preview_pos := Vector2.INF
 var preview_ok := false
@@ -97,6 +115,9 @@ func _ready() -> void:
 	_crow_corpse = _load_optional(CROW_CORPSE)
 	_bush_tex = _load_optional(BUSH_SHEET)
 	_bush_seasons = _load_optional(BUSH_SEASONS)
+	_trees_tex = _load_optional(TREES_SHEET)
+	_tree_single = _load_optional(TREE_SINGLE)
+	_tree_shadow = _load_optional(TREE_SHADOW)
 	var fx := CanvasLayer.new()
 	fx.layer = 0
 	add_child(fx)
@@ -140,6 +161,7 @@ func _rebuild() -> void:
 	_prev_pos.clear()
 	selected_crow = null
 	selected_source = null
+	selected_cell = Vector2i(-1, -1)
 	_refresh()
 
 
@@ -164,6 +186,9 @@ func draw_position(crow: CrowState) -> Vector2:
 func select_at(pos: Vector2) -> void:
 	selected_crow = ecosystem.organism_at(pos, 10.0)
 	selected_source = null if selected_crow != null else ecosystem.source_at(pos, 9.0)
+	selected_cell = Vector2i(-1, -1)
+	if selected_crow == null and selected_source == null and ecosystem.grid != null:
+		selected_cell = ecosystem.grid.world_to_cell(pos)
 	_refresh()
 
 
@@ -178,15 +203,41 @@ func place_source(def: ResourceDef, pos: Vector2) -> bool:
 	return true
 
 
+## Borrar: quita la fuente bajo [param pos]; si no hay, tala el árbol de la celda.
 func erase_at(pos: Vector2) -> bool:
 	var src := ecosystem.source_at(pos, 9.0)
 	if src == null:
-		return false
+		var cut := ecosystem.cut_tree(pos)
+		_refresh()
+		return cut
 	if selected_source == src:
 		selected_source = null
 	ecosystem.remove_source(src.id)
 	_refresh()
 	return true
+
+
+## True si la herramienta Borrar haría algo en [param pos].
+func can_erase(pos: Vector2) -> bool:
+	if ecosystem.source_at(pos, 9.0) != null:
+		return true
+	return ecosystem.grid != null and ecosystem.grid.has_tree(ecosystem.grid.world_to_cell(pos))
+
+
+## Pinta [param terrain_id] (o seca el agua con EcosystemState.DRY) en la celda de [param pos].
+func paint_terrain(pos: Vector2, terrain_id: StringName) -> bool:
+	var ok := ecosystem.paint_terrain(pos, terrain_id)
+	if ok:
+		_refresh()
+	return ok
+
+
+## Planta un árbol de [param species] (0 roble, 1 pino, 2 abedul) en la celda de [param pos].
+func plant_tree(pos: Vector2, species: int) -> bool:
+	var ok := ecosystem.plant_tree(pos, species)
+	if ok:
+		_refresh()
+	return ok
 
 
 ## True si se puede soltar un organismo de [param def] en [param pos]: el cuervo
@@ -282,6 +333,8 @@ func _refresh() -> void:
 		var sname: String = selected_source.def.display_name if selected_source.def.display_name != "" else String(selected_source.def.id)
 		lines.append("%s #%d · %d/%d · %s" % [sname, selected_source.id, selected_source.amount, selected_source.def.capacity,
 				"en enfriamiento" if selected_source.cooldown_left > 0 else ("vacía" if selected_source.is_empty() else "disponible")])
+	if selected_cell != Vector2i(-1, -1) and ecosystem.grid != null and ecosystem.grid.in_bounds(selected_cell):
+		lines.append(cell_description(selected_cell))
 	var alive_count := ecosystem.living_crows().size()
 	var counts: PackedStringArray = []
 	if ecosystem.crows.size() > 1:
@@ -304,6 +357,19 @@ func _refresh() -> void:
 					SimTime.format(crow.death_tick), HistoryText.remains_text(crow.decomposition)])
 	status_label.text = "\n".join(lines)
 	status_updated.emit()
+
+
+## Texto de una celda: terreno, árbol o tocón, y el pasto que queda.
+func cell_description(cell: Vector2i) -> String:
+	var g := ecosystem.grid
+	var parts: PackedStringArray = [g.get_terrain(cell).display_name]
+	if g.has_tree(cell):
+		parts.append(WorldGrid.TREE_NAMES[g.tree_species(cell)])
+	elif g.stumps.has(cell):
+		parts.append("tocón de %s" % WorldGrid.TREE_NAMES[g.stumps[cell]].to_lower())
+	if g.get_terrain(cell).id == &"grass" and ecosystem.grass_at(cell) < 0.99:
+		parts.append("pasto al %d %%" % roundi(ecosystem.grass_at(cell) * 100.0))
+	return " · ".join(parts)
 
 
 ## Capa de dibujo: 0 cuerpos, 1 en el suelo, 2 en vuelo o posados en un árbol.
@@ -374,15 +440,23 @@ func _draw() -> void:
 		_draw_source(source)
 	if debug_overlay:
 		_draw_debug()
-	# Primero los cuerpos y después los vivos, de arriba hacia abajo (profundidad).
-	var bodies: Array[CrowState] = []
+	_draw_tree_bases()
+	# Primero los cuerpos; después los que están en el suelo junto con los
+	# árboles, de arriba hacia abajo (profundidad); al final los que vuelan.
+	var bodies: Array = []
 	for o in ecosystem.organisms():
 		if not o.remains_gone:
-			bodies.append(o)
-	bodies.sort_custom(func(a, b): return _draw_layer(a) < _draw_layer(b) \
-			or (_draw_layer(a) == _draw_layer(b) and a.position.y < b.position.y))
-	for o in bodies:
-		if o is AnimalState:
+			bodies.append([_draw_layer(o), o.position.y, o])
+	if ecosystem.grid != null:
+		var cs := float(ecosystem.grid.cell_size)
+		for cell in ecosystem.grid.trees:
+			bodies.append([1, (cell.y + 1) * cs - 2.0, cell])
+	bodies.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+	for entry in bodies:
+		var o = entry[2]
+		if o is Vector2i:
+			_draw_tree(o)
+		elif o is AnimalState:
 			_draw_animal(o)
 		else:
 			_draw_crow(o)
@@ -399,6 +473,71 @@ func _draw() -> void:
 			var cs := float(ecosystem.cell_size())
 			var col := Color(1, 1, 1, 0.5) if preview_ok else Color(1, 0.2, 0.2, 0.5)
 			draw_rect(Rect2(preview_pos - Vector2(cs, cs) * 0.5, Vector2(cs, cs)), col, false, 1.0)
+
+
+## Sombras de los árboles y tocones: van pegados al suelo, debajo de todos.
+func _draw_tree_bases() -> void:
+	var g := ecosystem.grid
+	if g == null:
+		return
+	for cell in g.trees:
+		var base := _tree_base(cell)
+		if _tree_shadow != null:
+			draw_texture(_tree_shadow, base - Vector2(16, 10))
+		else:
+			_draw_ellipse(base + Vector2(1, -2), Vector2(10, 4), Color(0, 0, 0, 0.22))
+	for cell in g.stumps:
+		var base := _tree_base(cell)
+		if _trees_tex != null:
+			var season := SimTime.season(ecosystem.current_tick)
+			draw_texture_rect_region(_trees_tex, Rect2(base - Vector2(16, 32), TREE_FRAME),
+					Rect2(Vector2(2, g.stumps[cell] * 4 + season) * TREE_FRAME, TREE_FRAME))
+		else:
+			_draw_ellipse(base + Vector2(0, -2), Vector2(4, 2), Color("3b2a1d"))
+			draw_rect(Rect2(base + Vector2(-3, -5), Vector2(6, 3)), Color("6b4a2e"))
+			draw_rect(Rect2(base + Vector2(-2, -5), Vector2(4, 1)), Color("c9a46a"))
+
+
+## Punto del suelo donde está el tronco del árbol de [param cell].
+func _tree_base(cell: Vector2i) -> Vector2:
+	return ecosystem.grid.cell_to_world(cell) + Vector2(0, ecosystem.grid.cell_size * 0.5)
+
+
+## Árbol con vaivén según el viento, por especie y estación.
+func _draw_tree(cell: Vector2i) -> void:
+	var g := ecosystem.grid
+	var base := _tree_base(cell)
+	var species := g.tree_species(cell)
+	var season := SimTime.season(ecosystem.current_tick)
+	var weather: StringName = ecosystem.climate.weather if ecosystem.climate != null else &""
+	var ms: int = TREE_SWAY_MS.get(weather, TREE_SWAY_DEFAULT_MS)
+	var h := absi((cell.x * 92837111) ^ (cell.y * 689287499))
+	@warning_ignore("integer_division")
+	var sway := (Time.get_ticks_msec() / ms + h) % 2
+	var dest := Rect2(base - Vector2(16, 32), TREE_FRAME)
+	if _trees_tex != null:
+		draw_texture_rect_region(_trees_tex, dest, Rect2(Vector2(sway, species * 4 + season) * TREE_FRAME, TREE_FRAME))
+		return
+	if _tree_single == null:
+		draw_rect(Rect2(base + Vector2(-1, -8), Vector2(3, 8)), Color("6b4a2e"))
+		draw_circle(base + Vector2(sway, -14), 7.0, Color("2f5a2c") * TREE_SPECIES_TINT[species] * TREE_SEASON_TINT[season])
+		return
+	# Una sola imagen: el tronco (abajo) quieto y la copa movida 1 px con el viento.
+	const TRUNK_H := 10.0
+	var top_h := TREE_FRAME.y - TRUNK_H
+	draw_texture_rect_region(_tree_single, Rect2(dest.position + Vector2(0, top_h), Vector2(32, TRUNK_H)),
+			Rect2(Vector2(0, top_h), Vector2(32, TRUNK_H)))
+	var tint: Color = TREE_SPECIES_TINT[species] * TREE_SEASON_TINT[season]
+	tint.a = 1.0
+	draw_texture_rect_region(_tree_single, Rect2(dest.position + Vector2(sway, 0), Vector2(32, top_h)),
+			Rect2(Vector2.ZERO, Vector2(32, top_h)), tint)
+
+
+func _draw_ellipse(center: Vector2, radius: Vector2, color: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 16:
+		pts.append(center + Vector2.from_angle(TAU * i / 16.0) * radius)
+	draw_colored_polygon(pts, color)
 
 
 func _draw_marker(marker: Marker, center: Vector2, tint := Color.WHITE) -> void:
@@ -427,7 +566,20 @@ func _draw_source(source: ResourceSource) -> void:
 	var color := EMPTY_COLOR if source.is_empty() else base
 	if is_food:
 		draw_circle(source.position, 3.0 + 4.0 * fill, color)
-	draw_arc(source.position, 6.0, 0.0, TAU, 16, color.lightened(0.4), 1.0)
+		draw_arc(source.position, 6.0, 0.0, TAU, 16, color.lightened(0.4), 1.0)
+		return
+	# Charca: barro alrededor y un espejo de agua que se achica al vaciarse.
+	var p := source.position.round()
+	_draw_ellipse(p, Vector2(7, 4.5), Color("5a4632"))
+	if source.is_empty():
+		_draw_ellipse(p, Vector2(5, 3), Color("6b5a44"))
+		return
+	var r := Vector2(6, 3.5) * (0.45 + 0.55 * fill)
+	_draw_ellipse(p, r, WATER_COLOR)
+	_draw_ellipse(p + Vector2(-r.x * 0.25, -r.y * 0.3), r * 0.45, WATER_COLOR.lightened(0.25))
+	@warning_ignore("integer_division")
+	var glint := (Time.get_ticks_msec() / 300 + source.id) % 4
+	draw_rect(Rect2(p + Vector2(-2 + glint, -1), Vector2(2, 1)), Color(1, 1, 1, 0.6))
 
 
 func _draw_debug() -> void:
