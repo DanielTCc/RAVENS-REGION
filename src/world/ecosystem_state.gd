@@ -25,6 +25,8 @@ var navigator: GridNavigator
 ## Estaciones y clima; null = sin efectos (mundos de prueba).
 var climate: ClimateState
 var _next_id: int = 1
+var _decay_tick := -1
+var _decay_cache := {}
 
 
 func set_grid(world_grid: WorldGrid) -> void:
@@ -66,13 +68,18 @@ func set_climate(climate_def: ClimateDef) -> void:
 
 
 ## Multiplicadores de decaimiento de las necesidades por estación y clima.
+## Son iguales para todos en el mismo tick: se calculan una vez por tick.
+## El diccionario devuelto es compartido: no modificarlo.
 func decay_multipliers(need_ids: Array) -> Dictionary:
-	var out := {}
 	if climate == null:
-		return out
+		return {}
+	if _decay_tick != current_tick:
+		_decay_tick = current_tick
+		_decay_cache = {}
 	for id in need_ids:
-		out[id] = climate.decay_mult(id, current_tick)
-	return out
+		if not _decay_cache.has(id):
+			_decay_cache[id] = climate.decay_mult(id, current_tick)
+	return _decay_cache
 
 
 ## Multiplicador del radio de percepción por el clima (1 sin clima).

@@ -34,7 +34,7 @@ urgent_threshold = 25.0
 [sub_resource type="Resource" id="Resource_r0dky"]
 script = ExtResource("4_cxnfu")
 radius = 112.0
-interval_ticks = 4
+interval_ticks = 6
 
 [resource]
 script = ExtResource("5_gjmht")
@@ -56,7 +56,7 @@ needs = Array[ExtResource("3_ss17l")]([SubResource("Resource_2u7ya"), SubResourc
 perception = SubResource("Resource_r0dky")
 memory = SubResource("Resource_dhq4r")
 brain = ExtResource("1_tvmft")
-decide_interval_ticks = 4
+decide_interval_ticks = 8
 rest_recovery_per_tick = 0.7
 move_speed = 1.6
 move_energy_cost_per_tick = 0.03

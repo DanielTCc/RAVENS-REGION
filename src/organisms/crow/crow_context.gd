@@ -32,7 +32,21 @@ func _init(crow_state: CrowState, world_state, tick_index: int) -> void:
 	tick = tick_index
 
 
+## Valores ya calculados en esta decisión (varias acciones leen las mismas entradas).
+var _memo := {}
+
+
 func get_input(input: StringName, param: StringName) -> float:
+	var key := String(input) + ":" + String(param)
+	if _memo.has(key):
+		return _memo[key]
+	var v := _raw_input(input, param)
+	_memo[key] = v
+	return v
+
+
+## Calcula una entrada. Los contextos de otras especies la amplían.
+func _raw_input(input: StringName, param: StringName) -> float:
 	match input:
 		&"need":
 			return _deficit(param)

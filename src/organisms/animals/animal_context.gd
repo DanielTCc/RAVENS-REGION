@@ -9,7 +9,7 @@ extends CrowContext
 ##   can_graze      -  1 si la especie pasta
 
 
-func get_input(input: StringName, param: StringName) -> float:
+func _raw_input(input: StringName, param: StringName) -> float:
 	var animal := crow as AnimalState
 	var adef := animal.def as AnimalDef
 	match input:
@@ -28,4 +28,4 @@ func get_input(input: StringName, param: StringName) -> float:
 			return animal.pasture_here(world)
 		&"can_graze":
 			return 0.0 if adef.graze_terrains.is_empty() else 1.0
-	return super.get_input(input, param)
+	return super._raw_input(input, param)
