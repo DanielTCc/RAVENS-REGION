@@ -31,6 +31,14 @@ func _update() -> void:
 		layout_changed.emit(p)
 
 
+## En el teléfono, al salir de la app el sonido se apaga y vuelve al regresar.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or (what == NOTIFICATION_APPLICATION_FOCUS_OUT and OS.has_feature("mobile")):
+		AudioServer.set_bus_mute(AudioServer.get_bus_index(&"Master"), true)
+	elif what == NOTIFICATION_APPLICATION_RESUMED or (what == NOTIFICATION_APPLICATION_FOCUS_IN and OS.has_feature("mobile")):
+		Audio.apply_volumes()
+
+
 ## Tamaño visible actual en unidades de juego.
 func view_size() -> Vector2:
 	return get_tree().root.get_visible_rect().size

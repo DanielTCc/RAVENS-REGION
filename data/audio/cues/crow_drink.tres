@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SoundCue" format=3]
+
+[ext_resource type="Script" path="res://src/audio/sound_cue.gd" id="1_v6xy4"]
+
+[resource]
+script = ExtResource("1_v6xy4")
+id = &"crow_drink"
+folder = "res://assets/audio/sfx/crow"
+prefix = "drink"
+volume_db = -9.0
+priority = 0
+cooldown = 0.2

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SoundCue" format=3]
+
+[ext_resource type="Script" path="res://src/audio/sound_cue.gd" id="1_frcva"]
+
+[resource]
+script = ExtResource("1_frcva")
+id = &"crow_caw"
+folder = "res://assets/audio/sfx/crow"
+prefix = "caw"
+volume_db = -4.0
+pitch_min = 0.92
+pitch_max = 1.08
+max_instances = 2
+cooldown = 0.6

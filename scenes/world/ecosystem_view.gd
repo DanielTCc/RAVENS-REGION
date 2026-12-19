@@ -37,7 +37,6 @@ const CROW_ROWS := {  # Action -> [fila, cuadros]
 const BUSH_SHEET := "res://assets/sprites/resources/berry_bush.png"
 ## Arbusto por estación: 4 filas (primavera..invierno) x 3 cuadros.
 const BUSH_SEASONS := "res://assets/sprites/resources/berry_bush_seasons.png"
-const WeatherLayer := preload("res://scenes/world/weather_layer.gd")
 ## Oscurecimiento por clima (multiplica la luz del día).
 const WEATHER_LIGHT := {&"cloudy": Color(0.88, 0.88, 0.92), &"rain": Color(0.78, 0.8, 0.88), &"storm": Color(0.6, 0.62, 0.72), &"snow": Color(0.92, 0.94, 1.0)}
 const ANIM_MS_PER_FRAME := 160
@@ -109,6 +108,7 @@ func _rebuild() -> void:
 		setup = SaveGame.setup_for(saved, setup)
 		ecosystem = SaveGame.restore_world(saved, setup)
 	ecosystem.event_logged.connect(_on_event)
+	Audio.attach_world(ecosystem)
 	_terrain.grid = ecosystem.grid
 	_facing.clear()
 	_last_pos.clear()
@@ -176,6 +176,10 @@ func spawn_crow(pos: Vector2) -> bool:
 ## Contenido para guardar la partida en este instante.
 func capture_save() -> Dictionary:
 	return SaveGame.capture(ecosystem, Simulation.get_state(), setup.resource_path)
+
+
+func _exit_tree() -> void:
+	Audio.detach_world(ecosystem)
 
 
 func world_rect() -> Rect2:

@@ -4,6 +4,13 @@ extends PanelContainer
 signal closed
 
 const SPEED_NAMES := ["En pausa", "x1", "x2", "x5", "x20", "x50"]
+const VOLUMES := [
+	["Volumen general", "volume_master"],
+	["Música", "volume_music"],
+	["Ambiente", "volume_ambience"],
+	["Efectos", "volume_sfx"],
+	["Interfaz", "volume_ui"],
+]
 
 
 func _init() -> void:
@@ -33,6 +40,9 @@ func _init() -> void:
 	speed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(speed)
 	box.add_child(row)
+	box.add_child(HSeparator.new())
+	for v in VOLUMES:
+		box.add_child(_slider(v[0], v[1]))
 	var back := UiTheme.menu_button("Volver")
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	back.pressed.connect(func(): hide(); closed.emit())
@@ -49,6 +59,35 @@ func _check(text: String, key: String) -> CheckBox:
 	return c
 
 
+## Fila con nombre, deslizador de 0 a 100 % y el valor.
+func _slider(text: String, key: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	var label := UiTheme.plain_label(text, 10)
+	label.custom_minimum_size.x = 100
+	row.add_child(label)
+	var slider := HSlider.new()
+	slider.min_value = 0
+	slider.max_value = 100
+	slider.step = 5
+	slider.focus_mode = Control.FOCUS_NONE
+	slider.custom_minimum_size = Vector2(110, 16)
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	slider.value = roundf(float(Settings.get(key)) * 100.0)
+	row.add_child(slider)
+	var value := UiTheme.plain_label("%d %%" % int(slider.value), 10)
+	value.custom_minimum_size.x = 34
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(value)
+	slider.value_changed.connect(func(v: float):
+		value.text = "%d %%" % int(v)
+		Settings.set_option(key, v / 100.0))
+	# Al soltar, un clic de muestra con el volumen nuevo.
+	slider.drag_ended.connect(func(_changed: bool): Audio.play_ui(&"ui_click"))
+	return row
+
+
 func open() -> void:
+	Audio.play_ui(&"ui_open")
 	show()
 	UiTheme.keep_centered(self)

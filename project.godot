@@ -22,6 +22,7 @@ config/icon="res://assets/icons/icon.png"
 
 Simulation="*res://src/core/simulation.gd"
 Settings="*res://src/core/settings.gd"
+Audio="*res://src/audio/audio_director.gd"
 Screen="*res://src/core/screen.gd"
 
 [display]

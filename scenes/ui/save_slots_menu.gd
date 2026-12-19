@@ -42,6 +42,7 @@ func _init() -> void:
 
 
 func open(open_mode: Mode) -> void:
+	Audio.play_ui(&"ui_open")
 	mode = open_mode
 	_title.text = "Guardar partida" if mode == Mode.SAVE else "Cargar partida"
 	_confirm_slot = -1
@@ -113,6 +114,7 @@ func _on_delete_pressed(slot: int) -> void:
 		return
 	_confirm_delete = -1
 	SaveGame.delete_slot(slot)
+	Audio.play_ui(&"ui_delete")
 	refresh()
 	show_status("Ranura %d borrada." % (slot + 1))
 

@@ -92,6 +92,7 @@ func _ready() -> void:
 	_set_tool(Tool.INSPECT)
 	Simulation.ticked.connect(_on_ticked)
 	_on_ticked(Simulation.get_tick())
+	Audio.set_music_context(&"game")
 
 
 # --- Interfaz --------------------------------------------------------------
@@ -295,9 +296,12 @@ func open_pause_menu() -> void:
 	_speed_before_menu = _speed_index if _speed_index != 0 else 1
 	_set_speed(0)
 	_pause_menu.open()
+	Audio.play_ui(&"ui_open")
 
 
 func close_pause_menu() -> void:
+	if _pause_menu.visible:
+		Audio.play_ui(&"ui_close")
 	_pause_menu.hide()
 	_set_speed(_speed_before_menu)
 	_on_ticked(Simulation.get_tick())
@@ -316,6 +320,7 @@ func _notification(what: int) -> void:
 func save_to_slot(slot: int) -> void:
 	var err := SaveGame.write_slot(slot, _view.capture_save())
 	_pause_menu.slots.refresh()
+	Audio.play_ui(&"ui_save" if err == OK else &"ui_error")
 	if err == OK:
 		_pause_menu.slots.show_status("Partida guardada en la ranura %d." % (slot + 1))
 	else:
@@ -326,8 +331,10 @@ func save_to_slot(slot: int) -> void:
 func load_from_slot(slot: int) -> void:
 	var r := SaveGame.read_slot(slot)
 	if not r.ok:
+		Audio.play_ui(&"ui_error")
 		_pause_menu.slots.show_status("No se pudo cargar.\n%s" % r.error)
 		return
+	Audio.play_ui(&"ui_load")
 	_history.hide()
 	Simulation.load_game(r.data)
 	_speed_before_menu = 0
@@ -493,14 +500,21 @@ func _apply_tool(pos: Vector2) -> void:
 				if _history.visible:
 					_history.show_for(_view.selected_crow)
 		Tool.BUSH:
-			_view.place_source(_view.setup.food_def, pos)
+			_tool_feedback(_view.place_source(_view.setup.food_def, pos))
 		Tool.WATER:
-			_view.place_source(_view.setup.water_def, pos)
+			_tool_feedback(_view.place_source(_view.setup.water_def, pos))
 		Tool.ERASE:
-			_view.erase_at(pos)
+			_tool_feedback(_view.erase_at(pos))
 		Tool.CROW:
-			_view.spawn_crow(pos)
+			_tool_feedback(_view.spawn_crow(pos))
 	_update_preview(pos)
+
+
+## Si la herramienta no pudo actuar, un sonido de error (el acierto suena
+## por el evento que registra la simulación).
+func _tool_feedback(ok: bool) -> void:
+	if not ok:
+		Audio.play_ui(&"ui_error")
 
 
 func _update_preview(pos: Vector2) -> void:
