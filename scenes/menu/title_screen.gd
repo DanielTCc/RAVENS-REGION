@@ -96,7 +96,7 @@ func _build() -> void:
 	opts.pressed.connect(_show_options)
 	_menu.add_child(opts)
 	var quit := UiTheme.menu_button("Salir")
-	quit.pressed.connect(func(): get_tree().quit())
+	quit.pressed.connect(func(): Audio.quit_game())
 	_menu.add_child(quit)
 
 	var version := UiTheme.plain_label("Prototipo · Godot %d.%d" % [Engine.get_version_info().major, Engine.get_version_info().minor], 8)

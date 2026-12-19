@@ -7,5 +7,5 @@ script = ExtResource("1_124ql")
 id = &"place_bush"
 folder = "res://assets/audio/sfx/world"
 prefix = "place_bush"
-volume_db = -4.0
+volume_db = -5.5
 priority = 2

@@ -7,5 +7,5 @@ script = ExtResource("1_1fj83")
 id = &"crow_spawn"
 folder = "res://assets/audio/sfx/crow"
 prefix = "spawn"
-volume_db = -4.0
+volume_db = -2.0
 priority = 2

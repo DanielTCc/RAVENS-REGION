@@ -64,7 +64,10 @@ func _process(_delta: float) -> bool:
 				lambdas += 1
 		_check(lambdas == 0, "sin conexiones de menús ya liberados (%d)" % lambdas)
 		print("RESULTADO: %s" % ("OK" if _failures == 0 else "%d FALLOS" % _failures))
-		quit(1 if _failures > 0 else 0)
+		# Cortar el sonido y dar tiempo a que el motor libere las
+		# reproducciones antes de salir (igual que Audio.quit_game).
+		root.get_node("Audio").shutdown()
+		create_timer(0.3).timeout.connect(quit.bind(1 if _failures > 0 else 0))
 	return false
 
 
