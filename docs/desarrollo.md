@@ -162,8 +162,10 @@ muerte) y suman conductas propias. `AnimalDef` extiende `CrowDef` y `AnimalState
 - **Especies**: la vaca pasta, bebe mucho y rumia echada con la panza llena; el caballo es rápido,
   galopa cuando le sobra energía y duerme poco; la oveja no se separa del rebaño ni de noche; la
   gallina picotea semillas y bayas, vuelve al gallinero y duerme en un árbol.
-- **Rendimiento**: los animales deciden cada 4 ticks y miran cada 4 (`decide_interval_ticks`,
-  `PerceptionDef.interval_ticks`); la entrada `unexplored` se recalcula cada 30 ticks.
+- **Rendimiento**: los animales deciden cada 8 ticks y miran cada 6, escalonados por id
+  (`decide_interval_ticks`, `PerceptionDef.interval_ticks`); quietos o ya junto a su manada siguen
+  así hasta la próxima decisión. Cada decisión calcula una sola vez cada entrada, `unexplored` se
+  recalcula cada 30 ticks y los multiplicadores de clima de las necesidades una vez por tick.
 - **Eventos**: `animal_born`, `animal_died`. Igual que los del cuervo, nombran al organismo con la
   clave `crow` (su id, único en el mundo), así la historia funciona igual para todos.
 - Balance (6 mundos, 28 días): sobreviven el 93 % de las vacas, todos los caballos, el 93 % de las

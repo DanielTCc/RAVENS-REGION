@@ -117,7 +117,7 @@ func tick(world, tick_index: int) -> bool:
 func perceive(world, tick_index: int) -> void:
 	if def.perception == null:
 		return
-	if def.perception.interval_ticks > 1 and tick_index % def.perception.interval_ticks != 0:
+	if def.perception.interval_ticks > 1 and (tick_index + id) % def.perception.interval_ticks != 0:
 		return
 	perception_radius = Perception.effective_radius(def.perception, world, position, tick_index)
 	perceived = filter_usable(Perception.scan(world, position, perception_radius, tick_index))
@@ -255,6 +255,10 @@ func _run_behavior(world, tick_index: int) -> Status:
 			return _explore(world, tick_index)
 		BEHAVIOR_IDLE, &"":
 			action = Action.IDLE
+			# Las especies que deciden cada varios ticks se quedan quietas hasta
+			# la próxima decisión (si no, volverían a decidir en cada tick).
+			if behavior == BEHAVIOR_IDLE and def.decide_interval_ticks > 1:
+				return Status.RUNNING
 			return Status.DONE
 	return _run_species_behavior(world, tick_index)
 

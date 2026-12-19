@@ -272,7 +272,10 @@ func _follow_herd(world) -> Status:
 	if center == Vector2.INF:
 		return Status.DONE
 	if position.distance_to(center) <= adef().herd_radius * 0.5:
-		return Status.DONE
+		# Ya está con los suyos: se queda ahí hasta la próxima decisión.
+		action = Action.IDLE
+		clear_path()
+		return Status.RUNNING
 	action = Action.MOVING
 	var goal: Vector2 = world.snap_to_cell(center) if world.grid != null else center
 	if not travel_to(world, goal):

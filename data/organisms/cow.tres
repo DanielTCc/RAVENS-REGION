@@ -33,7 +33,7 @@ urgent_threshold = 25.0
 
 [sub_resource type="Resource" id="Resource_164ye"]
 script = ExtResource("4_wm10d")
-interval_ticks = 4
+interval_ticks = 6
 
 [resource]
 script = ExtResource("5_wb6vy")
@@ -52,7 +52,7 @@ needs = Array[ExtResource("3_wdto7")]([SubResource("Resource_n3pco"), SubResourc
 perception = SubResource("Resource_164ye")
 memory = SubResource("Resource_2uh2v")
 brain = ExtResource("1_dsane")
-decide_interval_ticks = 4
+decide_interval_ticks = 8
 rest_recovery_per_tick = 0.4
 move_speed = 0.9
 move_energy_cost_per_tick = 0.04
