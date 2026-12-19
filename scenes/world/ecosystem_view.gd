@@ -181,9 +181,32 @@ func erase_at(pos: Vector2) -> bool:
 	return true
 
 
+## True si se puede soltar un organismo de [param def] en [param pos]: el cuervo
+## en cualquier celda transitable; los animales solo en tierra firme.
+func can_spawn(def: CrowDef, pos: Vector2) -> bool:
+	if ecosystem.grid == null:
+		return true
+	var cell := ecosystem.grid.world_to_cell(ecosystem.snap_to_cell(pos))
+	if not ecosystem.grid.is_passable(cell):
+		return false
+	return not (def is AnimalDef and ecosystem.grid.is_water(cell))
+
+
+## Suelta un animal de [param def] en la celda de [param pos]. Su casa es ese lugar.
+func spawn_animal(def: AnimalDef, pos: Vector2) -> bool:
+	if not can_spawn(def, pos):
+		return false
+	var p := ecosystem.snap_to_cell(pos)
+	var animal := ecosystem.add_animal(def, p)
+	ecosystem.log_event(&"player_spawned", {"crow": animal.id, "species": String(def.species_id), "x": p.x, "y": p.y})
+	selected_crow = animal
+	_refresh()
+	return true
+
+
 func spawn_crow(pos: Vector2) -> bool:
 	var p := ecosystem.snap_to_cell(pos)
-	if ecosystem.grid != null and not ecosystem.grid.is_passable(ecosystem.grid.world_to_cell(p)):
+	if not can_spawn(setup.crow_def, p):
 		return false
 	selected_crow = ecosystem.add_crow(setup.crow_def, p)
 	_refresh()
