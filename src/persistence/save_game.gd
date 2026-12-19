@@ -61,9 +61,10 @@ static func parse(text: String) -> Dictionary:
 		return _fail("La partida es de una versión más nueva del juego (formato %d, este lee hasta %d)." % [version, VERSION])
 	if version < 1:
 		return _fail("Versión de partida desconocida.")
-	data = migrate(data)
-	if not data.has("world") or not data.has("simulation"):
+	# Se valida antes de migrar: la migración escribe dentro de "world".
+	if not (data.get("world") is Dictionary) or not (data.get("simulation") is Dictionary):
 		return _fail("A la partida le faltan datos.")
+	data = migrate(data)
 	return {"ok": true, "error": "", "data": data}
 
 

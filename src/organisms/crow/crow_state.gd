@@ -345,6 +345,8 @@ func _die(world, cause: StringName, tick_index: int) -> void:
 
 
 func to_dict() -> Dictionary:
+	# null marca "sin destino"; el ternario mezcla tipos a propósito.
+	@warning_ignore("incompatible_ternary")
 	return {
 		"id": id,
 		"name": name,
@@ -400,7 +402,10 @@ func load_dict(data: Dictionary) -> void:
 	var st: Dictionary = data.get("stats", {})
 	for k in stats:
 		if st.has(k):
-			stats[k] = float(st[k]) if k == "distance" else int(st[k])
+			if k == "distance":
+				stats[k] = float(st[k])
+			else:
+				stats[k] = int(st[k])
 	rng.seed = String(str(data.get("rng_seed", rng.seed))).to_int()
 	rng.state = String(str(data.get("rng_state", rng.state))).to_int()
 	clear_path()

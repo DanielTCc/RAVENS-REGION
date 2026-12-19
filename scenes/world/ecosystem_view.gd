@@ -183,6 +183,8 @@ func world_rect() -> Rect2:
 
 
 func _on_event(event: Dictionary) -> void:
+	if not OS.is_debug_build():
+		return  # en el juego exportado no se llena el registro del sistema
 	match event.type:
 		"crow_died", "source_discovered":
 			print("[%s] %s" % [SimTime.format(event.tick), HistoryText.describe(event, ecosystem)])
@@ -345,6 +347,7 @@ func _draw_crow(crow: CrowState) -> void:
 	if crow.action == CrowState.Action.MOVING and crow.path.size() <= 1 \
 			and crow.position.distance_to(crow.path_goal) < 24.0:
 		row_info = [1, 4]  # tramo final: saltitos en el suelo
+	@warning_ignore("integer_division")
 	var frame := (Time.get_ticks_msec() / ANIM_MS_PER_FRAME + crow.id) % int(row_info[1])
 	var src := Rect2(Vector2(frame, row_info[0]) * CROW_FRAME, CROW_FRAME)
 	var facing: float = _facing.get(crow.id, 1.0)
