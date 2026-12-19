@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="TerrainDef" format=3]
+
+[ext_resource type="Script" path="res://src/world/terrain_def.gd" id="1_o7han"]
+
+[resource]
+script = ExtResource("1_o7han")
+id = &"deep_water"
+display_name = "Agua profunda"
+move_cost = 4.0
+atlas_row = 5
+color = Color(0.17254902, 0.30980393, 0.5411765, 1)

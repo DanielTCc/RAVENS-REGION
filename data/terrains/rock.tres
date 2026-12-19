@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="TerrainDef" format=3]
+
+[ext_resource type="Script" path="res://src/world/terrain_def.gd" id="1_ut25f"]
+
+[resource]
+script = ExtResource("1_ut25f")
+id = &"rock"
+display_name = "Roca"
+passable = false
+atlas_row = 6
+color = Color(0.42745098, 0.41568628, 0.4, 1)

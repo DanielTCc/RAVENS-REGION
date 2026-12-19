@@ -1,0 +1,25 @@
+# Godot 4
+.godot/
+.import/
+export.cfg
+export_credentials.cfg
+*.translation
+
+# Builds
+/build/
+/export/
+
+# Mono / C#
+.mono/
+data_*/
+mono_crash.*.json
+
+# SO / editores
+.DS_Store
+Thumbs.db
+*.tmp
+.vscode/
+.idea/
+
+# Revisión estricta local (ver tools/lint_override.cfg)
+override.cfg

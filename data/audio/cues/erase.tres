@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="SoundCue" format=3]
+
+[ext_resource type="Script" path="res://src/audio/sound_cue.gd" id="1_tyjbt"]
+
+[resource]
+script = ExtResource("1_tyjbt")
+id = &"erase"
+folder = "res://assets/audio/sfx/world"
+prefix = "erase"
+volume_db = -4.0
+priority = 2

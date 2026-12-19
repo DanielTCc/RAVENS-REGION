@@ -1,0 +1,41 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scenes/main/main.gd" id="1_main"]
+[ext_resource type="PackedScene" path="res://scenes/world/ecosystem_view.tscn" id="2_eco"]
+
+[sub_resource type="StyleBoxFlat" id="hud_bg"]
+bg_color = Color(0, 0, 0, 0.45)
+content_margin_left = 4.0
+content_margin_right = 4.0
+content_margin_top = 1.0
+content_margin_bottom = 1.0
+
+[node name="Main" type="Node2D"]
+script = ExtResource("1_main")
+
+[node name="EcosystemView" parent="." node_paths=PackedStringArray("status_label") instance=ExtResource("2_eco")]
+status_label = NodePath("../HUD/CrowLabel")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="TimeLabel" type="Label" parent="HUD"]
+offset_left = 4.0
+offset_top = 2.0
+offset_right = 400.0
+offset_bottom = 40.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 10
+theme_override_styles/normal = SubResource("hud_bg")
+text = "..."
+
+[node name="CrowLabel" type="Label" parent="HUD"]
+offset_left = 4.0
+offset_top = 322.0
+offset_right = 636.0
+offset_bottom = 358.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 10
+theme_override_styles/normal = SubResource("hud_bg")
+text = "..."

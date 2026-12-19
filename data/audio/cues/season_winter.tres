@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SoundCue" format=3]
+
+[ext_resource type="Script" path="res://src/audio/sound_cue.gd" id="1_s8yif"]
+
+[resource]
+script = ExtResource("1_s8yif")
+id = &"season_winter"
+folder = "res://assets/audio/sfx/season"
+prefix = "winter"
+bus = &"UI"
+volume_db = -6.0
+volume_jitter_db = 0.0
+pitch_min = 1.0
+pitch_max = 1.0
+priority = 3
+important = true
+positional = false

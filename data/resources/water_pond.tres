@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ResourceDef" format=3]
+
+[ext_resource type="Script" path="res://src/world/resource_def.gd" id="1_res"]
+
+[resource]
+script = ExtResource("1_res")
+id = &"water_pond"
+display_name = "Charca"
+satisfies = &"thirst"
+capacity = 150.0
+initial_amount = 150.0
+regen_per_tick = 0.2
+depleted_cooldown_ticks = 100
+spawn_terrains = Array[StringName]([&"shallow_water"])

@@ -1,0 +1,70 @@
+[gd_resource type="Resource" script_class="CrowDef" format=3]
+
+[ext_resource type="Script" path="res://src/organisms/crow/crow_def.gd" id="1_crow"]
+[ext_resource type="Script" path="res://src/organisms/need_def.gd" id="2_need"]
+[ext_resource type="Script" path="res://src/organisms/perception/perception_def.gd" id="3_perception"]
+[ext_resource type="Script" path="res://src/organisms/memory/memory_def.gd" id="4_memory"]
+[ext_resource type="Resource" path="res://data/ai/crow_brain.tres" id="5_brain"]
+[ext_resource type="Resource" path="res://data/audio/crow_sounds.tres" id="6_sounds"]
+
+[sub_resource type="Resource" id="need_hunger"]
+script = ExtResource("2_need")
+id = &"hunger"
+max_value = 100.0
+initial_value = 80.0
+decay_per_tick = 0.08
+urgent_threshold = 45.0
+satisfied_threshold = 95.0
+
+[sub_resource type="Resource" id="need_thirst"]
+script = ExtResource("2_need")
+id = &"thirst"
+max_value = 100.0
+initial_value = 80.0
+decay_per_tick = 0.12
+urgent_threshold = 45.0
+satisfied_threshold = 95.0
+
+[sub_resource type="Resource" id="need_energy"]
+script = ExtResource("2_need")
+id = &"energy"
+max_value = 100.0
+initial_value = 90.0
+decay_per_tick = 0.04
+urgent_threshold = 25.0
+satisfied_threshold = 95.0
+
+[sub_resource type="Resource" id="perception"]
+script = ExtResource("3_perception")
+radius = 96.0
+night_multiplier = 0.45
+interval_ticks = 1
+
+[sub_resource type="Resource" id="memory"]
+script = ExtResource("4_memory")
+half_life_ticks = 720.0
+forget_below = 0.05
+capacity = 24
+prior_fill = 0.5
+min_expected_fill = 0.15
+region_size_cells = 4
+region_half_life_ticks = 2880.0
+exploration_samples = 12
+exploration_distance_scale = 160.0
+
+[resource]
+script = ExtResource("1_crow")
+species_id = &"crow"
+needs = Array[ExtResource("2_need")]([SubResource("need_hunger"), SubResource("need_thirst"), SubResource("need_energy")])
+perception = SubResource("perception")
+memory = SubResource("memory")
+brain = ExtResource("5_brain")
+rest_need = &"energy"
+rest_recovery_per_tick = 0.6
+move_speed = 2.0
+move_energy_cost_per_tick = 0.05
+intake_per_tick = 2.0
+consume_commitment = 0.6
+forecast_hours = 3.0
+reach_distance = 4.0
+sound_bank = ExtResource("6_sounds")
