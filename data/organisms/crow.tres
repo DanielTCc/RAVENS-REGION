@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://src/organisms/perception/perception_def.gd" id="3_perception"]
 [ext_resource type="Script" path="res://src/organisms/memory/memory_def.gd" id="4_memory"]
 [ext_resource type="Resource" path="res://data/ai/crow_brain.tres" id="5_brain"]
+[ext_resource type="Resource" path="res://data/audio/crow_sounds.tres" id="6_sounds"]
 
 [sub_resource type="Resource" id="need_hunger"]
 script = ExtResource("2_need")
@@ -66,3 +67,4 @@ intake_per_tick = 2.0
 consume_commitment = 0.6
 forecast_hours = 3.0
 reach_distance = 4.0
+sound_bank = ExtResource("6_sounds")

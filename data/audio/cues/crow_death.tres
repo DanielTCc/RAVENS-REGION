@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SoundCue" format=3]
+
+[ext_resource type="Script" path="res://src/audio/sound_cue.gd" id="1_th3fs"]
+
+[resource]
+script = ExtResource("1_th3fs")
+id = &"crow_death"
+folder = "res://assets/audio/sfx/crow"
+prefix = "death"
+volume_db = -2.0
+priority = 3
+important = true
+cooldown = 0.0
+max_distance = 900.0

@@ -1,0 +1,102 @@
+[gd_resource type="Resource" script_class="SoundBank" format=3]
+
+[ext_resource type="Script" path="res://src/audio/sound_cue.gd" id="1_naxu6"]
+[ext_resource type="Script" path="res://src/audio/sound_rule.gd" id="2_jikbf"]
+[ext_resource type="Resource" path="res://data/audio/cues/crow_caw_short.tres" id="3_ts23b"]
+[ext_resource type="Resource" path="res://data/audio/cues/crow_complain.tres" id="4_vm7u3"]
+[ext_resource type="Resource" path="res://data/audio/cues/crow_death.tres" id="5_44ukq"]
+[ext_resource type="Resource" path="res://data/audio/cues/crow_spawn.tres" id="6_o6382"]
+[ext_resource type="Script" path="res://src/audio/sound_bank.gd" id="7_s5il4"]
+[ext_resource type="Script" path="res://src/audio/state_sound.gd" id="8_o47vn"]
+[ext_resource type="Resource" path="res://data/audio/cues/crow_flap.tres" id="9_ur41k"]
+[ext_resource type="Resource" path="res://data/audio/cues/crow_hop.tres" id="10_fxacl"]
+[ext_resource type="Resource" path="res://data/audio/cues/crow_peck.tres" id="11_pid1s"]
+[ext_resource type="Resource" path="res://data/audio/cues/crow_drink.tres" id="12_jn4gv"]
+[ext_resource type="Resource" path="res://data/audio/cues/crow_sleep.tres" id="13_wormi"]
+[ext_resource type="Resource" path="res://data/audio/cues/crow_caw.tres" id="14_3g3wj"]
+
+[sub_resource type="Resource" id="Resource_eiobp"]
+script = ExtResource("2_jikbf")
+event_type = &"source_discovered"
+cue = ExtResource("3_ts23b")
+
+[sub_resource type="Resource" id="Resource_343c7"]
+script = ExtResource("2_jikbf")
+event_type = &"found_empty_source"
+cue = ExtResource("4_vm7u3")
+
+[sub_resource type="Resource" id="Resource_xfeh4"]
+script = ExtResource("2_jikbf")
+event_type = &"crow_died"
+cue = ExtResource("5_44ukq")
+
+[sub_resource type="Resource" id="Resource_w30v3"]
+script = ExtResource("2_jikbf")
+event_type = &"crow_born"
+cue = ExtResource("6_o6382")
+
+[sub_resource type="Resource" id="Resource_q6qw3"]
+script = ExtResource("8_o47vn")
+action = 1
+trigger = 0
+cue = ExtResource("9_ur41k")
+
+[sub_resource type="Resource" id="Resource_ev38k"]
+script = ExtResource("8_o47vn")
+action = 1
+cue = ExtResource("9_ur41k")
+interval_min = 0.9
+interval_max = 1.8
+
+[sub_resource type="Resource" id="Resource_t5yxr"]
+script = ExtResource("8_o47vn")
+action = 1
+trigger = 1
+cue = ExtResource("10_fxacl")
+
+[sub_resource type="Resource" id="Resource_oock4"]
+script = ExtResource("8_o47vn")
+action = 2
+need = &"hunger"
+cue = ExtResource("11_pid1s")
+interval_min = 0.35
+interval_max = 0.7
+
+[sub_resource type="Resource" id="Resource_o4ray"]
+script = ExtResource("8_o47vn")
+action = 2
+need = &"thirst"
+cue = ExtResource("12_jn4gv")
+interval_min = 0.5
+interval_max = 0.9
+
+[sub_resource type="Resource" id="Resource_rdvbn"]
+script = ExtResource("8_o47vn")
+action = 3
+trigger = 0
+cue = ExtResource("13_wormi")
+
+[sub_resource type="Resource" id="Resource_lbqoh"]
+script = ExtResource("8_o47vn")
+action = 3
+cue = ExtResource("13_wormi")
+interval_min = 8.0
+interval_max = 16.0
+
+[sub_resource type="Resource" id="Resource_l1wer"]
+script = ExtResource("8_o47vn")
+cue = ExtResource("14_3g3wj")
+interval_min = 10.0
+interval_max = 25.0
+
+[sub_resource type="Resource" id="Resource_g3dtt"]
+script = ExtResource("8_o47vn")
+action = 5
+cue = ExtResource("14_3g3wj")
+interval_min = 12.0
+interval_max = 30.0
+
+[resource]
+script = ExtResource("7_s5il4")
+rules = Array[ExtResource("2_jikbf")]([SubResource("Resource_eiobp"), SubResource("Resource_343c7"), SubResource("Resource_xfeh4"), SubResource("Resource_w30v3")])
+states = Array[ExtResource("8_o47vn")]([SubResource("Resource_q6qw3"), SubResource("Resource_ev38k"), SubResource("Resource_t5yxr"), SubResource("Resource_oock4"), SubResource("Resource_o4ray"), SubResource("Resource_rdvbn"), SubResource("Resource_lbqoh"), SubResource("Resource_l1wer"), SubResource("Resource_g3dtt")])

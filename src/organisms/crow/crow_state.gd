@@ -115,6 +115,11 @@ func perceive(world, tick_index: int) -> void:
 		world.log_event(&"source_forgotten", {"crow": id, "source": source_id})
 
 
+## Necesidad que está saciando ahora (vacío si no come ni bebe). Solo lectura.
+func consuming_need() -> StringName:
+	return _session_need if action == Action.CONSUMING else &""
+
+
 # --- Decisión --------------------------------------------------------------
 
 ## Elige la intención con el decisor por utilidad de la especie. Sin
