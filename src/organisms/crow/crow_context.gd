@@ -97,7 +97,19 @@ func _best(need: StringName) -> Dictionary:
 
 
 ## 1 - promedio de "frescura" de las regiones del mapa. Sin cuadrícula, 0.5.
+## Las especies que deciden cada varios ticks lo recalculan cada 30 (cambia lento).
 func _unexplored() -> float:
+	if crow.def.decide_interval_ticks > 1:
+		@warning_ignore("integer_division")
+		var bucket := tick / 30
+		if crow.unexplored_tick != bucket:
+			crow.unexplored_cache = _compute_unexplored()
+			crow.unexplored_tick = bucket
+		return crow.unexplored_cache
+	return _compute_unexplored()
+
+
+func _compute_unexplored() -> float:
 	if world.grid == null:
 		return 0.5
 	var mem := crow.memory

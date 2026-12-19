@@ -50,6 +50,36 @@ func move_cost(cell: Vector2i) -> float:
 	return t.move_cost if t != null else 1.0
 
 
+## True si la celda es agua (nadie duerme ahí).
+func is_water(cell: Vector2i) -> bool:
+	var t := get_terrain(cell)
+	return t != null and t.is_water
+
+
+## True si la celda tiene un árbol. Es estable por celda y no usa el RNG de la
+## simulación, así la vista y la lógica ven los mismos árboles.
+func has_tree(cell: Vector2i) -> bool:
+	var t := get_terrain(cell)
+	if t == null or t.tree_one_in <= 0 or not t.passable:
+		return false
+	return absi((cell.x * 92837111) ^ (cell.y * 689287499)) % t.tree_one_in == 0
+
+
+## Celda más cercana a [param pos] (dentro de [param radius]) que cumple
+## [param accept], o Vector2i(-1, -1) si no hay ninguna.
+func nearest_cell(pos: Vector2, radius: float, accept: Callable) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	var best_d := INF
+	for cell in cells_in_radius(pos, radius):
+		if not accept.call(cell):
+			continue
+		var d := cell_to_world(cell).distance_squared_to(pos)
+		if d < best_d:
+			best_d = d
+			best = cell
+	return best
+
+
 func world_to_cell(pos: Vector2) -> Vector2i:
 	return Vector2i(floori(pos.x / cell_size), floori(pos.y / cell_size))
 

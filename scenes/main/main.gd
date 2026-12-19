@@ -16,7 +16,7 @@ const TOOL_LABELS := {
 	Tool.CROW: "Cuervo",
 }
 const TOOL_HINTS := {
-	Tool.INSPECT: "Toca un cuervo o una fuente para ver su estado. Arrastra para mover la cámara.",
+	Tool.INSPECT: "Toca un cuervo, un animal o una fuente para ver su estado. Arrastra para mover la cámara.",
 	Tool.BUSH: "Toca una celda libre para plantar un arbusto.",
 	Tool.WATER: "Toca una celda libre para crear una charca.",
 	Tool.ERASE: "Toca una fuente para quitarla.",
@@ -123,7 +123,7 @@ func _build_ui() -> void:
 	menu_btn.pressed.connect(open_pause_menu)
 	_top_box.add_child(menu_btn)
 	_follow_btn = _make_button("Seguir", null, UiTheme.hud_icon(UiTheme.HudIcon.FOLLOW))
-	_follow_btn.tooltip_text = "La cámara sigue al cuervo seleccionado (F)"
+	_follow_btn.tooltip_text = "La cámara sigue al cuervo o animal seleccionado (F)"
 	_follow_btn.toggled.connect(func(on): follow_selected = on)
 	_top_box.add_child(_follow_btn)
 

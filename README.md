@@ -31,6 +31,11 @@ Las partidas y las opciones se guardan solas en el dispositivo.
 
 - **Mirar la vida de cada cuervo.** Toca uno para ver qué está haciendo, cuánta hambre,
   sed y energía tiene, y qué piensa hacer después.
+- **Vacas, caballos, ovejas y gallinas.** Cada especie vive a su manera: las vacas pastan
+  y rumian echadas, los caballos galopan cuando les sobra energía, las ovejas no se separan
+  del rebaño y las gallinas picotean cerca de su gallinero y duermen en un árbol. Nadie
+  duerme en el agua, y cuando un animal muere su cuerpo se va descomponiendo hasta quedar
+  en huesos.
 - **Leer su historia.** El botón del libro muestra todo lo que le pasó: qué comió, qué
   descubrió, dónde durmió.
 - **Controlar el tiempo.** Pausa o acelera el tiempo hasta x50 para ver pasar estaciones enteras.
@@ -49,7 +54,7 @@ Las partidas y las opciones se guardan solas en el dispositivo.
 
 | Acción | En PC | En el celular |
 |---|---|---|
-| Ver un cuervo o una fuente | Clic sobre él | Tócalo |
+| Ver un cuervo, un animal o una fuente | Clic sobre él | Tócalo |
 | Mover la cámara | Arrastrar con clic derecho o medio (o clic izquierdo con la lupa) | Arrastrar con un dedo |
 | Acercar o alejar | Rueda del mouse | Pellizcar |
 | Pausa y velocidad | Botones de arriba, `Espacio` pausa, `1` a `6` eligen la velocidad | Botones de velocidad |

@@ -9,3 +9,4 @@ display_name = "Agua poco profunda"
 move_cost = 2.5
 atlas_row = 4
 color = Color(0.30980393, 0.5254902, 0.7764706, 1)
+is_water = true

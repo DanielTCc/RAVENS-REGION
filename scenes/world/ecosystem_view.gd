@@ -1,11 +1,11 @@
 extends Node2D
-## Observa y dibuja el EcosystemState. No guarda datos de simulación propios:
+## Observa y dibuja el EcosystemState (cuervos, animales, fuentes y restos). No guarda datos de simulación propios:
 ## solo conecta el estado al reloj de Simulation y lo representa.
 ## Usa los sprites de assets/ si existen; si no, dibuja con primitivas.
 
 const ACTION_LABELS := {
 	CrowState.Action.IDLE: "quieto",
-	CrowState.Action.MOVING: "volando",
+	CrowState.Action.MOVING: "en camino",
 	CrowState.Action.CONSUMING: "comiendo/bebiendo",
 	CrowState.Action.RESTING: "descansando",
 	CrowState.Action.DEAD: "muerto",
@@ -33,6 +33,19 @@ const CROW_ROWS := {  # Action -> [fila, cuadros]
 	CrowState.Action.RESTING: [4, 2],
 	CrowState.Action.DEAD: [5, 1],
 }
+## Cadáver del cuervo: 4 etapas de descomposición en cuadros de 24x24.
+const CROW_CORPSE := "res://assets/sprites/crow/crow_corpse.png"
+## Cuánto más arriba se dibuja un cuervo posado en la copa de un árbol.
+const PERCH_LIFT := Vector2(0, -14)
+## Animales: filas de la hoja (ver AnimalDef.sprite_sheet).
+const ANIMAL_ROWS := {  # Action -> [fila, cuadros]
+	CrowState.Action.IDLE: [0, 4],
+	CrowState.Action.MOVING: [1, 4],
+	CrowState.Action.EXPLORING: [1, 4],
+	CrowState.Action.CONSUMING: [2, 4],
+	CrowState.Action.RESTING: [3, 2],
+}
+const ANIMAL_DEAD_ROW := 4
 ## Arbusto: 3 cuadros de 16x16 (lleno, a medias, vacío).
 const BUSH_SHEET := "res://assets/sprites/resources/berry_bush.png"
 ## Arbusto por estación: 4 filas (primavera..invierno) x 3 cuadros.
@@ -55,6 +68,9 @@ var ecosystem: EcosystemState
 var _terrain: Node2D
 var _daylight: CanvasModulate
 var _crow_tex: Texture2D
+var _crow_corpse: Texture2D
+## Hojas de los animales por ruta (null si el archivo todavía no existe).
+var _animal_tex := {}
 var _bush_tex: Texture2D
 var _bush_seasons: Texture2D
 var _weather_layer: Node2D
@@ -63,7 +79,7 @@ var _facing := {}  # crow id -> 1 (derecha) / -1 (izquierda)
 var _last_pos := {}
 ## Posición de cada cuervo antes del último tick, para interpolar el dibujo.
 var _prev_pos := {}
-## Cuervo seleccionado (se muestra en el HUD), null = el primero vivo.
+## Cuervo o animal seleccionado (se muestra en el HUD), null = el primer cuervo vivo.
 var selected_crow: CrowState
 ## Fuente seleccionada, o null.
 var selected_source: ResourceSource
@@ -74,6 +90,7 @@ var preview_ok := false
 
 func _ready() -> void:
 	_crow_tex = _load_optional(CROW_SHEET)
+	_crow_corpse = _load_optional(CROW_CORPSE)
 	_bush_tex = _load_optional(BUSH_SHEET)
 	_bush_seasons = _load_optional(BUSH_SEASONS)
 	var fx := CanvasLayer.new()
@@ -119,7 +136,7 @@ func _rebuild() -> void:
 
 
 func _on_ticked(tick: int) -> void:
-	for crow in ecosystem.crows:
+	for crow in ecosystem.organisms():
 		_prev_pos[crow.id] = crow.position
 	ecosystem.step(tick)
 	_refresh()
@@ -137,7 +154,7 @@ func draw_position(crow: CrowState) -> Vector2:
 # --- Herramientas del jugador ----------------------------------------------
 
 func select_at(pos: Vector2) -> void:
-	selected_crow = ecosystem.crow_at(pos, 10.0)
+	selected_crow = ecosystem.organism_at(pos, 10.0)
 	selected_source = null if selected_crow != null else ecosystem.source_at(pos, 9.0)
 	_refresh()
 
@@ -204,7 +221,9 @@ func _refresh() -> void:
 		_weather_layer.weather = ecosystem.climate.weather
 	_weather_layer.season = SimTime.season(tick)
 	_daylight.color = light
-	for crow in ecosystem.crows:
+	if selected_crow != null and selected_crow.remains_gone:
+		selected_crow = null
+	for crow in ecosystem.organisms():
 		var prev: Vector2 = _last_pos.get(crow.id, crow.position)
 		if absf(crow.position.x - prev.x) > 0.01:
 			_facing[crow.id] = signf(crow.position.x - prev.x)
@@ -224,21 +243,54 @@ func _refresh() -> void:
 		lines.append("%s #%d · %d/%d · %s" % [sname, selected_source.id, selected_source.amount, selected_source.def.capacity,
 				"en enfriamiento" if selected_source.cooldown_left > 0 else ("vacía" if selected_source.is_empty() else "disponible")])
 	var alive_count := ecosystem.living_crows().size()
+	var counts: PackedStringArray = []
 	if ecosystem.crows.size() > 1:
-		lines.append("Cuervos vivos: %d de %d" % [alive_count, ecosystem.crows.size()])
+		counts.append("Cuervos vivos: %d de %d" % [alive_count, ecosystem.crows.size()])
+	if not ecosystem.animals.is_empty():
+		counts.append("Animales vivos: %d de %d" % [ecosystem.living_animals().size(), ecosystem.animals.size()])
+	if not counts.is_empty():
+		lines.append(" · ".join(counts))
 	for crow in shown:
 		if crow.alive:
 			lines.append("%s · %s (%s) · hambre %d · sed %d · energía %d · recuerda %d" % [
-				crow.name, HistoryText.intent_name(crow.intent), ACTION_LABELS[crow.action],
+				crow.name, HistoryText.intent_name(crow.intent), action_label(crow),
 				crow.needs.get_value(&"hunger"),
 				crow.needs.get_value(&"thirst"),
 				crow.needs.get_value(&"energy"),
 				crow.memory.entries.size()])
 			lines.append("  " + _scores_text(crow.last_scores))
 		else:
-			lines.append("%s · murió de %s (%s)" % [crow.name, HistoryText.need_name(crow.death_cause), SimTime.format(crow.death_tick)])
+			lines.append("%s · murió de %s (%s) · %s" % [crow.name, HistoryText.need_name(crow.death_cause),
+					SimTime.format(crow.death_tick), HistoryText.remains_text(crow.decomposition)])
 	status_label.text = "\n".join(lines)
 	status_updated.emit()
+
+
+## Capa de dibujo: 0 cuerpos, 1 en el suelo, 2 en vuelo o posados en un árbol.
+func _draw_layer(o: CrowState) -> int:
+	if not o.alive:
+		return 0
+	if o.is_perched(ecosystem):
+		return 2
+	if not (o is AnimalState) and (o.action == CrowState.Action.MOVING or o.action == CrowState.Action.EXPLORING):
+		return 2
+	return 1
+
+
+## Qué está haciendo, en palabras de su especie.
+func action_label(o: CrowState) -> String:
+	if o.action == CrowState.Action.MOVING or o.action == CrowState.Action.EXPLORING:
+		if o is AnimalState:
+			return "galopando" if o.behavior == AnimalState.BEHAVIOR_GALLOP else "caminando"
+		return "volando"
+	if o.action == CrowState.Action.RESTING:
+		if o.is_perched(ecosystem):
+			return "en un árbol"
+		return "echado" if o is AnimalState else "descansando"
+	if o.action == CrowState.Action.CONSUMING and o is AnimalState and o.consuming_need() == &"hunger" \
+			and o.behavior == AnimalState.BEHAVIOR_GRAZE:
+		return "picoteando" if o.def.species_id == &"chicken" else "pastando"
+	return ACTION_LABELS[o.action]
 
 
 static func _scores_text(scores: Dictionary) -> String:
@@ -269,10 +321,21 @@ func _draw() -> void:
 		_draw_source(source)
 	if debug_overlay:
 		_draw_debug()
-	for crow in ecosystem.crows:
-		_draw_crow(crow)
+	# Primero los cuerpos y después los vivos, de arriba hacia abajo (profundidad).
+	var bodies: Array[CrowState] = []
+	for o in ecosystem.organisms():
+		if not o.remains_gone:
+			bodies.append(o)
+	bodies.sort_custom(func(a, b): return _draw_layer(a) < _draw_layer(b) \
+			or (_draw_layer(a) == _draw_layer(b) and a.position.y < b.position.y))
+	for o in bodies:
+		if o is AnimalState:
+			_draw_animal(o)
+		else:
+			_draw_crow(o)
 	if selected_crow != null:
-		_draw_selection(draw_position(selected_crow) + Vector2(0, -6))
+		var lift := PERCH_LIFT if selected_crow.is_perched(ecosystem) else Vector2.ZERO
+		_draw_selection(draw_position(selected_crow) + Vector2(0, -6) + lift)
 	if selected_source != null and ecosystem.sources.has(selected_source):
 		_draw_selection(selected_source.position)
 	if preview_pos != Vector2.INF:
@@ -314,11 +377,13 @@ func _draw_source(source: ResourceSource) -> void:
 
 
 func _draw_debug() -> void:
-	for crow in ecosystem.crows:
+	for crow in ecosystem.organisms():
 		if not crow.alive:
 			continue
 		if selected_crow != null and crow != selected_crow:
 			continue
+		if crow is AnimalState and crow != selected_crow:
+			continue  # con tantos animales, solo el seleccionado
 		var at := draw_position(crow)
 		# Recuerdos: rombo cuya opacidad es la fiabilidad.
 		for entry in crow.memory.entries.values():
@@ -340,6 +405,11 @@ func _draw_debug() -> void:
 
 func _draw_crow(crow: CrowState) -> void:
 	var at := draw_position(crow)
+	if not crow.alive:
+		_draw_crow_corpse(crow, at)
+		return
+	if crow.is_perched(ecosystem):
+		at += PERCH_LIFT
 	if _crow_tex == null:
 		var color := Color.BLACK if crow.alive else Color(0.4, 0.4, 0.4)
 		draw_circle(at, 3.0, color)
@@ -358,3 +428,118 @@ func _draw_crow(crow: CrowState) -> void:
 	draw_set_transform(at.round(), 0.0, Vector2(facing, 1.0))
 	draw_texture_rect_region(_crow_tex, Rect2(-CROW_ANCHOR, CROW_FRAME), src)
 	draw_set_transform(Vector2.ZERO)
+
+
+## Etapa del cadáver (0 fresco, 1 hinchado, 2 restos, 3 huesos).
+static func corpse_stage(o: CrowState) -> int:
+	return clampi(int(o.decomposition * 4.0), 0, 3)
+
+
+func _draw_crow_corpse(crow: CrowState, at: Vector2) -> void:
+	var stage := corpse_stage(crow)
+	var fade := 1.0 - maxf(0.0, crow.decomposition - 0.85) / 0.15  # se desvanece al final
+	if _crow_corpse != null:
+		var facing: float = _facing.get(crow.id, 1.0)
+		draw_set_transform(at.round(), 0.0, Vector2(facing, 1.0))
+		draw_texture_rect_region(_crow_corpse, Rect2(-CROW_ANCHOR, CROW_FRAME),
+				Rect2(Vector2(stage, 0) * CROW_FRAME, CROW_FRAME), Color(1, 1, 1, fade))
+		draw_set_transform(Vector2.ZERO)
+		return
+	if _crow_tex != null and stage < 2:
+		# Sin hoja de cadáver: el cuadro de muerto, cada vez más oscuro.
+		var tint := Color(1, 1, 1).lerp(Color(0.55, 0.6, 0.45), crow.decomposition * 2.0)
+		var src := Rect2(Vector2(0, 5) * CROW_FRAME, CROW_FRAME)
+		draw_set_transform(at.round(), 0.0, Vector2(_facing.get(crow.id, 1.0), 1.0))
+		draw_texture_rect_region(_crow_tex, Rect2(-CROW_ANCHOR, CROW_FRAME), src, tint)
+		draw_set_transform(Vector2.ZERO)
+		return
+	_draw_placeholder_corpse(at, 4.0, Color(0.13, 0.14, 0.2), stage, fade)
+
+
+func _animal_texture(def: AnimalDef) -> Texture2D:
+	if def.sprite_sheet == "":
+		return null
+	if not _animal_tex.has(def.sprite_sheet):
+		_animal_tex[def.sprite_sheet] = _load_optional(def.sprite_sheet)
+	return _animal_tex[def.sprite_sheet]
+
+
+func _draw_animal(a: AnimalState) -> void:
+	var def := a.def as AnimalDef
+	var at := draw_position(a)
+	if a.alive and a.is_perched(ecosystem):
+		at += PERCH_LIFT  # la gallina duerme en una rama
+	var facing: float = _facing.get(a.id, 1.0)
+	var tex := _animal_texture(def)
+	var size := Vector2(def.frame_size)
+	if tex != null:
+		var row := ANIMAL_DEAD_ROW
+		var frame := corpse_stage(a)
+		var tint := Color.WHITE
+		if a.alive:
+			var info: Array = ANIMAL_ROWS.get(a.action, [0, 4])
+			row = info[0]
+			var ms := ANIM_MS_PER_FRAME
+			if a.behavior == AnimalState.BEHAVIOR_GALLOP:
+				@warning_ignore("integer_division")
+				ms = ANIM_MS_PER_FRAME / 2
+			@warning_ignore("integer_division")
+			frame = (Time.get_ticks_msec() / ms + a.id) % int(info[1])
+		else:
+			tint.a = 1.0 - maxf(0.0, a.decomposition - 0.85) / 0.15
+		draw_set_transform(at.round(), 0.0, Vector2(facing, 1.0))
+		draw_texture_rect_region(tex, Rect2(-def.sprite_anchor, size), Rect2(Vector2(frame, row) * size, size), tint)
+		draw_set_transform(Vector2.ZERO)
+		return
+	_draw_placeholder_animal(a, def, at, facing)
+
+
+## Marcador provisorio mientras no exista la hoja del animal: cuerpo, cabeza y patas.
+func _draw_placeholder_animal(a: AnimalState, def: AnimalDef, at: Vector2, facing: float) -> void:
+	var w := float(def.frame_size.x) * 0.55
+	var h := float(def.frame_size.y) * 0.28
+	if not a.alive:
+		var fade := 1.0 - maxf(0.0, a.decomposition - 0.85) / 0.15
+		_draw_placeholder_corpse(at, w * 0.5, def.fallback_color, corpse_stage(a), fade)
+		return
+	var lying := a.action == CrowState.Action.RESTING
+	var bob := 0.0
+	if a.action == CrowState.Action.MOVING or a.action == CrowState.Action.EXPLORING:
+		@warning_ignore("integer_division")
+		bob = float((Time.get_ticks_msec() / 120 + a.id) % 2)
+	var leg := 0.0 if lying else h * 0.9
+	var body := Rect2(at + Vector2(-w * 0.5, -leg - h - bob), Vector2(w, h))
+	if not lying:
+		for x: float in [0.2, 0.8]:
+			var lx: float = body.position.x + body.size.x * x
+			draw_line(Vector2(lx, body.end.y), Vector2(lx, at.y), def.fallback_accent, 1.0)
+	draw_rect(body, def.fallback_color)
+	draw_rect(Rect2(body.position + Vector2(w * 0.3, 1), Vector2(w * 0.25, h * 0.5)), def.fallback_accent)
+	var eating := a.action == CrowState.Action.CONSUMING
+	var head_y := body.end.y - h * 0.3 if eating else body.position.y - h * 0.3
+	var head_x := body.end.x if facing > 0 else body.position.x - h * 0.8
+	draw_rect(Rect2(Vector2(head_x, head_y), Vector2(h * 0.8, h * 0.8)), def.fallback_color.darkened(0.15))
+	draw_rect(body.grow(0.5), Color(0.1, 0.11, 0.15, 0.8), false, 1.0)
+
+
+## Cadáver provisorio: bulto que se oscurece, se achica y queda en huesos.
+func _draw_placeholder_corpse(at: Vector2, r: float, base: Color, stage: int, fade: float) -> void:
+	var bone := Color("d6cfae", fade)
+	if stage >= 3:
+		draw_line(at + Vector2(-r, -1), at + Vector2(r, -1), bone, 1.0)
+		for i in 3:
+			var x := -r * 0.5 + r * 0.5 * i
+			draw_line(at + Vector2(x, -3), at + Vector2(x, 1), bone, 1.0)
+		return
+	var col := base.lerp(Color(0.33, 0.3, 0.2), stage / 2.0)
+	col.a = fade
+	var rr := r * (1.0 - 0.2 * stage)
+	draw_colored_polygon(PackedVector2Array([at + Vector2(-rr, 0), at + Vector2(-rr * 0.6, -rr * 0.6),
+			at + Vector2(rr * 0.6, -rr * 0.6), at + Vector2(rr, 0)]), col)
+	if stage >= 1:
+		draw_line(at + Vector2(-rr * 0.5, -rr * 0.4), at + Vector2(rr * 0.5, -rr * 0.4), bone, 1.0)
+	if stage == 1:
+		# Moscas.
+		var t := Time.get_ticks_msec() / 200.0
+		for i in 3:
+			draw_rect(Rect2(at + Vector2(cos(t + i * 2.1) * rr, -rr - 2 + sin(t * 1.3 + i) * 2), Vector2(1, 1)), Color(0.1, 0.1, 0.1, fade))

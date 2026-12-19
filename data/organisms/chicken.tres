@@ -1,0 +1,62 @@
+[gd_resource type="Resource" script_class="AnimalDef" format=3]
+
+[ext_resource type="Resource" path="res://data/ai/chicken_brain.tres" id="1_xr8my"]
+[ext_resource type="Script" path="res://src/organisms/memory/memory_def.gd" id="2_t1ac2"]
+[ext_resource type="Script" path="res://src/organisms/need_def.gd" id="3_h8jyn"]
+[ext_resource type="Script" path="res://src/organisms/perception/perception_def.gd" id="4_yl3sq"]
+[ext_resource type="Script" path="res://src/organisms/animals/animal_def.gd" id="5_8fibs"]
+
+[sub_resource type="Resource" id="Resource_nst6n"]
+script = ExtResource("2_t1ac2")
+
+[sub_resource type="Resource" id="Resource_o6q5o"]
+script = ExtResource("3_h8jyn")
+id = &"hunger"
+initial_value = 85.0
+decay_per_tick = 0.07
+urgent_threshold = 45.0
+
+[sub_resource type="Resource" id="Resource_ix3kl"]
+script = ExtResource("3_h8jyn")
+id = &"thirst"
+initial_value = 95.0
+decay_per_tick = 0.09
+urgent_threshold = 45.0
+
+[sub_resource type="Resource" id="Resource_kmg1l"]
+script = ExtResource("3_h8jyn")
+id = &"energy"
+initial_value = 90.0
+decay_per_tick = 0.04
+urgent_threshold = 25.0
+
+[sub_resource type="Resource" id="Resource_f60f3"]
+script = ExtResource("4_yl3sq")
+radius = 72.0
+interval_ticks = 4
+
+[resource]
+script = ExtResource("5_8fibs")
+name_prefix = "Gallina"
+graze_terrains = Array[StringName]([&"dirt", &"grass"])
+graze_per_tick = 0.9
+grass_bite = 0.006
+graze_step_ticks = 45
+usable_sources = Array[StringName]([&"berry_bush"])
+graze_verb = "Picoteó semillas"
+home_radius = 72.0
+sprite_sheet = "res://assets/sprites/animals/chicken.png"
+frame_size = Vector2i(16, 16)
+sprite_anchor = Vector2(8, 13)
+fallback_color = Color(0.8392157, 0.8117647, 0.68235296, 1)
+fallback_accent = Color(0.56078434, 0.2, 0.2627451, 1)
+species_id = &"chicken"
+needs = Array[ExtResource("3_h8jyn")]([SubResource("Resource_o6q5o"), SubResource("Resource_ix3kl"), SubResource("Resource_kmg1l")])
+perception = SubResource("Resource_f60f3")
+memory = SubResource("Resource_nst6n")
+brain = ExtResource("1_xr8my")
+decide_interval_ticks = 4
+move_speed = 1.2
+intake_per_tick = 1.5
+sleep_search_radius = 112.0
+display_name = "Gallina"

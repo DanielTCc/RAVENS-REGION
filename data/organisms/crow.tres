@@ -67,4 +67,6 @@ intake_per_tick = 2.0
 consume_commitment = 0.6
 forecast_hours = 3.0
 reach_distance = 4.0
+sleep_spot = &"tree"
+display_name = "Cuervo"
 sound_bank = ExtResource("6_sounds")
