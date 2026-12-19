@@ -8,6 +8,10 @@ extends Resource
 @export var memory: MemoryDef
 ## Decisor por utilidad. Si es null se usa la regla mínima de necesidades.
 @export var brain: BrainDef
+## Cada cuántos ticks vuelve a decidir mientras tiene una intención en curso
+## (1 = cada tick). Con muchos animales ahorra cálculo; sin intención decide
+## siempre.
+@export var decide_interval_ticks: int = 1
 ## Necesidad que se recupera descansando.
 @export var rest_need: StringName = &"energy"
 ## Puntos de energía recuperados por tick al descansar.
@@ -26,6 +30,17 @@ extends Resource
 @export var forecast_hours: float = 3.0
 ## Distancia a la que puede consumir un recurso.
 @export var reach_distance: float = 4.0
+## Dónde duerme y descansa: &"tree" (en un árbol, los que vuelan) o &"land"
+## (tierra firme). Nunca en el agua: si no encuentra un árbol cerca, duerme
+## en tierra.
+@export var sleep_spot: StringName = &"tree"
+## Distancia máxima a la que busca un lugar para dormir.
+@export var sleep_search_radius: float = 192.0
+## Ticks que tarda el cuerpo en descomponerse por completo a 15 °C (el calor
+## lo acelera y el frío lo frena).
+@export var corpse_decay_ticks: int = 4320
+## Nombre de la especie que ve el jugador.
+@export var display_name: String = "Cuervo"
 ## Sonidos de la especie (se consultan antes que el banco general). Opcional.
 @export var sound_bank: SoundBank
 

@@ -15,3 +15,8 @@ extends Resource
 @export var atlas_row: int = 0
 ## Color de respaldo cuando no hay tileset.
 @export var color: Color = Color.MAGENTA
+## Agua: ningún animal duerme ni descansa en estas celdas.
+@export var is_water: bool = false
+## Árboles: 1 de cada N celdas de este terreno tiene un árbol (0 = ninguno).
+## Los árboles son lugares para dormir de los animales que vuelan.
+@export var tree_one_in: int = 0

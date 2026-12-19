@@ -70,3 +70,34 @@ Todos los sonidos de esta carpeta son originales de Ravens Region, generados por
 | assets/audio/music/winter.ogg | 98,2 s | Síntesis original (src/build_music.py), Ravens Region; composición original | Propia del proyecto (mismo titular que el juego) |
 
 Biblioteca DSP compartida: src/amb_synth.py. Validación: src/check_loops.py.
+| assets/audio/sfx/weather/lightning_strike_1.wav | Síntesis original (src/build_sfx_animals.py), Ravens Region | Propia del proyecto (mismo titular que el juego) |
+| assets/audio/sfx/weather/lightning_strike_2.wav | Síntesis original (src/build_sfx_animals.py), Ravens Region | Propia del proyecto (mismo titular que el juego) |
+| assets/audio/sfx/weather/lightning_strike_3.wav | Síntesis original (src/build_sfx_animals.py), Ravens Region | Propia del proyecto (mismo titular que el juego) |
+| assets/audio/sfx/animals/cow/call_1.wav | Síntesis original (src/build_sfx_animals.py), Ravens Region | Propia del proyecto (mismo titular que el juego) |
+| assets/audio/sfx/animals/cow/call_2.wav | Síntesis original (src/build_sfx_animals.py), Ravens Region | Propia del proyecto (mismo titular que el juego) |
+| assets/audio/sfx/animals/cow/call_3.wav | Síntesis original (src/build_sfx_animals.py), Ravens Region | Propia del proyecto (mismo titular que el juego) |
+| assets/audio/sfx/animals/cow/death_1.wav | Síntesis original (src/build_sfx_animals.py), Ravens Region | Propia del proyecto (mismo titular que el juego) |
+| assets/audio/sfx/animals/cow/death_2.wav | Síntesis original (src/build_sfx_animals.py), Ravens Region | Propia del proyecto (mismo titular que el juego) |
+| assets/audio/sfx/animals/cow/eat_1.wav | Síntesis original (src/build_sfx_animals.py), Ravens Region | Propia del proyecto (mismo titular que el juego) |
+| assets/audio/sfx/animals/cow/eat_2.wav | Síntesis original (src/build_sfx_animals.py), Ravens Region | Propia del proyecto (mismo titular que el juego) |
+| assets/audio/sfx/animals/horse/call_1.wav | Síntesis original (src/build_sfx_animals.py), Ravens Region | Propia del proyecto (mismo titular que el juego) |
+| assets/audio/sfx/animals/horse/call_2.wav | Síntesis original (src/build_sfx_animals.py), Ravens Region | Propia del proyecto (mismo titular que el juego) |
+| assets/audio/sfx/animals/horse/call_3.wav | Síntesis original (src/build_sfx_animals.py), Ravens Region | Propia del proyecto (mismo titular que el juego) |
+| assets/audio/sfx/animals/horse/death_1.wav | Síntesis original (src/build_sfx_animals.py), Ravens Region | Propia del proyecto (mismo titular que el juego) |
+| assets/audio/sfx/animals/horse/death_2.wav | Síntesis original (src/build_sfx_animals.py), Ravens Region | Propia del proyecto (mismo titular que el juego) |
+| assets/audio/sfx/animals/horse/eat_1.wav | Síntesis original (src/build_sfx_animals.py), Ravens Region | Propia del proyecto (mismo titular que el juego) |
+| assets/audio/sfx/animals/horse/eat_2.wav | Síntesis original (src/build_sfx_animals.py), Ravens Region | Propia del proyecto (mismo titular que el juego) |
+| assets/audio/sfx/animals/sheep/call_1.wav | Síntesis original (src/build_sfx_animals.py), Ravens Region | Propia del proyecto (mismo titular que el juego) |
+| assets/audio/sfx/animals/sheep/call_2.wav | Síntesis original (src/build_sfx_animals.py), Ravens Region | Propia del proyecto (mismo titular que el juego) |
+| assets/audio/sfx/animals/sheep/call_3.wav | Síntesis original (src/build_sfx_animals.py), Ravens Region | Propia del proyecto (mismo titular que el juego) |
+| assets/audio/sfx/animals/sheep/death_1.wav | Síntesis original (src/build_sfx_animals.py), Ravens Region | Propia del proyecto (mismo titular que el juego) |
+| assets/audio/sfx/animals/sheep/death_2.wav | Síntesis original (src/build_sfx_animals.py), Ravens Region | Propia del proyecto (mismo titular que el juego) |
+| assets/audio/sfx/animals/sheep/eat_1.wav | Síntesis original (src/build_sfx_animals.py), Ravens Region | Propia del proyecto (mismo titular que el juego) |
+| assets/audio/sfx/animals/sheep/eat_2.wav | Síntesis original (src/build_sfx_animals.py), Ravens Region | Propia del proyecto (mismo titular que el juego) |
+| assets/audio/sfx/animals/chicken/call_1.wav | Síntesis original (src/build_sfx_animals.py), Ravens Region | Propia del proyecto (mismo titular que el juego) |
+| assets/audio/sfx/animals/chicken/call_2.wav | Síntesis original (src/build_sfx_animals.py), Ravens Region | Propia del proyecto (mismo titular que el juego) |
+| assets/audio/sfx/animals/chicken/call_3.wav | Síntesis original (src/build_sfx_animals.py), Ravens Region | Propia del proyecto (mismo titular que el juego) |
+| assets/audio/sfx/animals/chicken/death_1.wav | Síntesis original (src/build_sfx_animals.py), Ravens Region | Propia del proyecto (mismo titular que el juego) |
+| assets/audio/sfx/animals/chicken/death_2.wav | Síntesis original (src/build_sfx_animals.py), Ravens Region | Propia del proyecto (mismo titular que el juego) |
+| assets/audio/sfx/animals/chicken/eat_1.wav | Síntesis original (src/build_sfx_animals.py), Ravens Region | Propia del proyecto (mismo titular que el juego) |
+| assets/audio/sfx/animals/chicken/eat_2.wav | Síntesis original (src/build_sfx_animals.py), Ravens Region | Propia del proyecto (mismo titular que el juego) |

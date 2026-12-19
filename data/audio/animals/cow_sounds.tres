@@ -1,0 +1,50 @@
+[gd_resource type="Resource" script_class="SoundBank" format=3]
+
+[ext_resource type="Script" path="res://src/audio/sound_cue.gd" id="1_2bllf"]
+[ext_resource type="Script" path="res://src/audio/sound_rule.gd" id="2_igolw"]
+[ext_resource type="Resource" path="res://data/audio/cues/cow_death.tres" id="3_vw6an"]
+[ext_resource type="Resource" path="res://data/audio/cues/cow_call.tres" id="4_mehiu"]
+[ext_resource type="Script" path="res://src/audio/sound_bank.gd" id="5_thxu1"]
+[ext_resource type="Script" path="res://src/audio/state_sound.gd" id="6_jfd3w"]
+[ext_resource type="Resource" path="res://data/audio/cues/cow_eat.tres" id="7_usnjw"]
+
+[sub_resource type="Resource" id="Resource_j1f8m"]
+script = ExtResource("2_igolw")
+event_type = &"animal_died"
+cue = ExtResource("3_vw6an")
+
+[sub_resource type="Resource" id="Resource_i6h1i"]
+script = ExtResource("2_igolw")
+event_type = &"animal_born"
+cue = ExtResource("4_mehiu")
+
+[sub_resource type="Resource" id="Resource_pc3ad"]
+script = ExtResource("2_igolw")
+event_type = &"player_spawned"
+cue = ExtResource("4_mehiu")
+
+[sub_resource type="Resource" id="Resource_yjhj8"]
+script = ExtResource("6_jfd3w")
+action = 2
+need = &"hunger"
+cue = ExtResource("7_usnjw")
+interval_min = 1.2
+interval_max = 2.4
+
+[sub_resource type="Resource" id="Resource_a0jww"]
+script = ExtResource("6_jfd3w")
+cue = ExtResource("4_mehiu")
+interval_min = 14.0
+interval_max = 35.0
+
+[sub_resource type="Resource" id="Resource_n6mou"]
+script = ExtResource("6_jfd3w")
+action = 1
+cue = ExtResource("4_mehiu")
+interval_min = 21.0
+interval_max = 42.0
+
+[resource]
+script = ExtResource("5_thxu1")
+rules = Array[ExtResource("2_igolw")]([SubResource("Resource_j1f8m"), SubResource("Resource_i6h1i"), SubResource("Resource_pc3ad")])
+states = Array[ExtResource("6_jfd3w")]([SubResource("Resource_yjhj8"), SubResource("Resource_a0jww"), SubResource("Resource_n6mou")])

@@ -31,11 +31,16 @@ Las partidas y las opciones se guardan solas en el dispositivo.
 
 - **Mirar la vida de cada cuervo.** Toca uno para ver qué está haciendo, cuánta hambre,
   sed y energía tiene, y qué piensa hacer después.
+- **Vacas, caballos, ovejas y gallinas.** Cada especie vive a su manera: las vacas pastan
+  y rumian echadas, los caballos galopan cuando les sobra energía, las ovejas no se separan
+  del rebaño y las gallinas picotean cerca de su gallinero y duermen en un árbol. Nadie
+  duerme en el agua, y cuando un animal muere su cuerpo se va descomponiendo hasta quedar
+  en huesos.
 - **Leer su historia.** El botón del libro muestra todo lo que le pasó: qué comió, qué
   descubrió, dónde durmió.
 - **Controlar el tiempo.** Pausa o acelera el tiempo hasta x50 para ver pasar estaciones enteras.
 - **Cambiar el mundo.** Planta arbustos de bayas, crea charcas, borra fuentes o suelta
-  cuervos nuevos, y mira cómo se adaptan.
+  cuervos, vacas, caballos, ovejas y gallinas, y mira cómo se adaptan.
 - **Ver pasar el año.** Primavera, verano, otoño e invierno cambian la comida, el agua y
   el clima: lluvia, nieve y tormentas. El invierno es la época más dura.
 - **Guardar tu mundo.** Hay 3 ranuras de guardado. Con la misma *semilla* se genera
@@ -49,7 +54,7 @@ Las partidas y las opciones se guardan solas en el dispositivo.
 
 | Acción | En PC | En el celular |
 |---|---|---|
-| Ver un cuervo o una fuente | Clic sobre él | Tócalo |
+| Ver un cuervo, un animal o una fuente | Clic sobre él | Tócalo |
 | Mover la cámara | Arrastrar con clic derecho o medio (o clic izquierdo con la lupa) | Arrastrar con un dedo |
 | Acercar o alejar | Rueda del mouse | Pellizcar |
 | Pausa y velocidad | Botones de arriba, `Espacio` pausa, `1` a `6` eligen la velocidad | Botones de velocidad |
@@ -58,7 +63,11 @@ Las partidas y las opciones se guardan solas en el dispositivo.
 | Seguir al cuervo con la cámara | Botón del ojo o `F` (con zoom) | Botón del ojo |
 | Menú (guardar, cargar, opciones, salir) | `Esc` o el botón de menú | Botón de menú o "atrás" |
 
-**Herramientas:** lupa (ver), arbusto de bayas, charca, borrar y cuervo nuevo.
+**Herramientas:** lupa (ver), arbusto de bayas, charca, borrar, criaturas y rayo. Con *Criaturas*
+se abre una paleta para elegir cuervo, vaca, caballo, oveja o gallina y soltarla donde toques
+(los animales de tierra no se pueden soltar en el agua). El *Rayo* fulmina al animal o cuervo
+que toques. Al tocar un animal con la lupa se abre su **ficha**: necesidades, qué piensa hacer y
+todo lo que sabe (fuentes que recuerda, su manada, su gallinero, el agua que vio).
 
 <p align="center">
   <img src="docs/imagenes/movil.png" alt="El juego en un celular en vertical" width="270">

@@ -96,7 +96,7 @@ func refresh(force := false) -> void:
 		var text := HistoryText.describe(e, eco)
 		if text == "":
 			continue
-		var color := "#e0c070" if e.type in ["crow_born", "crow_died"] else ("#a8c8e8" if e.type == "decision" else "#ffffff")
+		var color := "#e0c070" if e.type in HistoryText.LIFE_EVENTS else ("#a8c8e8" if e.type == "decision" else "#ffffff")
 		lines.append("[color=#8a8a80]%s[/color]  [color=%s]%s[/color]" % [_short_time(int(e.tick)), color, text.replace("[", "[lb]")])
 	if lines.is_empty():
 		lines.append("Todavía no pasó nada.")
