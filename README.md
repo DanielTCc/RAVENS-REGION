@@ -12,7 +12,7 @@ tocas el mundo para ver cómo reaccionan.
 Disponible para **Windows** y **Android**.
 
 <p align="center">
-  <img src="docs/imagenes/juego.png" alt="Un mundo con cuervos, árboles, arbustos y lagos" width="720">
+  <img src="docs/imagenes/juego.png" alt="Un mundo con cuervos, caballos, gallinas, ovejas, árboles y lagos" width="720">
 </p>
 
 ## Descargar
@@ -55,6 +55,10 @@ confirmar la instalación. Se instala encima de la anterior y las partidas se co
   el clima: lluvia, nieve y tormentas. El invierno es la época más dura.
 - **Guardar tu mundo.** Hay 3 ranuras de guardado. Con la misma *semilla* se genera
   siempre el mismo mapa.
+
+<p align="center">
+  <img src="docs/imagenes/herramientas.png" alt="La paleta de terreno abierta para pintar el suelo" width="720">
+</p>
 
 <p align="center">
   <img src="docs/imagenes/historia.png" alt="Historia de un cuervo: cuándo comió, bebió y qué descubrió" width="720">
