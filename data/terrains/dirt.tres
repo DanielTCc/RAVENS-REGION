@@ -8,3 +8,4 @@ id = &"dirt"
 display_name = "Tierra"
 atlas_row = 2
 color = Color(0.5411765, 0.41960785, 0.2784314, 1)
+edge_priority = 3

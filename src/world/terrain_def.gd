@@ -20,3 +20,8 @@ extends Resource
 ## Árboles: 1 de cada N celdas de este terreno tiene un árbol (0 = ninguno).
 ## Los árboles son lugares para dormir de los animales que vuelan.
 @export var tree_one_in: int = 0
+## Prioridad de los bordes: el terreno de mayor prioridad se derrama sobre
+## las celdas vecinas (roca > pasto > bosque > tierra > arena > agua).
+@export var edge_priority: int = 0
+## Fila de assets/tilesets/water_anim.png para el agua (-1 = no es agua animada).
+@export var water_row: int = -1

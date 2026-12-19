@@ -10,3 +10,5 @@ move_cost = 4.0
 atlas_row = 5
 color = Color(0.17254902, 0.30980393, 0.5411765, 1)
 is_water = true
+edge_priority = 0
+water_row = 1
