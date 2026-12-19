@@ -29,6 +29,14 @@ func refresh() -> void:
 			_astar.set_point_weight_scale(cell, grid.move_cost(cell))
 
 
+## Vuelve a leer una sola celda (el jugador cambió su terreno).
+func refresh_cell(cell: Vector2i) -> void:
+	if not grid.in_bounds(cell):
+		return
+	_astar.set_point_solid(cell, not grid.is_passable(cell))
+	_astar.set_point_weight_scale(cell, grid.move_cost(cell))
+
+
 ## Camino desde [param from] hasta [param to] como puntos de mundo, terminando
 ## exactamente en [param to]. Vacío si no hay camino. Si el destino no es
 ## transitable, llega a la celda transitable más cercana.

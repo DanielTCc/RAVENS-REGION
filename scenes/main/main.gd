@@ -3,24 +3,27 @@ extends Node2D
 ## del jugador (estilo "caja de arena"). La simulación vive en EcosystemView;
 ## aquí solo se traduce la entrada (mouse, teclado o táctil) a órdenes.
 
-enum Tool { INSPECT, BUSH, WATER, ERASE, CROW, LIGHTNING }
+## El valor de cada herramienta es su ícono en tool_icons.png.
+enum Tool { INSPECT, PLANTS, LIQUIDS, ERASE, CROW, LIGHTNING, TERRAIN }
 
 ## Velocidades disponibles (0 = pausa). Teclas 1..6 o los botones.
 const SPEEDS := [0.0, 1.0, 2.0, 5.0, 20.0, 50.0]
 const SPEED_LABELS := ["||", "x1", "x2", "x5", "x20", "x50"]
 const TOOL_LABELS := {
 	Tool.INSPECT: "Ver",
-	Tool.BUSH: "Arbusto",
-	Tool.WATER: "Agua",
+	Tool.PLANTS: "Plantas",
+	Tool.LIQUIDS: "Líquidos",
+	Tool.TERRAIN: "Terreno",
 	Tool.ERASE: "Borrar",
 	Tool.CROW: "Criaturas",
 	Tool.LIGHTNING: "Rayo",
 }
 const TOOL_HINTS := {
 	Tool.INSPECT: "Toca un cuervo, un animal o una fuente para ver su estado. Arrastra para mover la cámara.",
-	Tool.BUSH: "Toca una celda libre para plantar un arbusto.",
-	Tool.WATER: "Toca una celda libre para crear una charca.",
-	Tool.ERASE: "Toca una fuente para quitarla.",
+	Tool.PLANTS: "Elige una planta y toca una celda libre para plantarla.",
+	Tool.LIQUIDS: "Elige un líquido y toca o arrastra sobre el mapa.",
+	Tool.TERRAIN: "Elige un terreno y toca o arrastra sobre el mapa para cambiarlo.",
+	Tool.ERASE: "Toca una fuente para quitarla o un árbol para talarlo.",
 	Tool.CROW: "Elige una criatura y toca el mapa para soltarla.",
 	Tool.LIGHTNING: "Toca un animal o un cuervo para fulminarlo con un rayo del cielo.",
 }
@@ -71,11 +74,23 @@ var _speed_before_menu := 1
 var _top_box: HBoxContainer
 var _speed_box: HBoxContainer
 var _tool_box: BoxContainer
-## Paleta de criaturas (estilo "dios"): aparece junto a la herramienta Criaturas.
+## Paletas (estilo "dios"): aparecen junto a su herramienta (Plantas,
+## Líquidos, Terreno y Criaturas). Herramienta -> BoxContainer.
+var _palettes := {}
+## Herramienta -> {id -> Button}.
+var _palette_buttons := {}
+## Opción elegida en cada paleta: herramienta -> id.
+var palette_choice := {}
+## Paleta de criaturas (la de [member _palettes] para Tool.CROW).
 var _species_box: BoxContainer
 var _species_buttons := {}  # especie -> Button
 ## Especie que suelta la herramienta Criaturas.
 var spawn_species: StringName = &"crow"
+## Íconos de las paletas de plantas, líquidos y terreno (12x12), si existen.
+var _palette_icons: Texture2D
+## Pintando terreno o líquido con el botón apretado; última celda pintada.
+var _painting := false
+var _last_paint_cell := Vector2i(-1, -1)
 ## Franjas de pantalla tapadas por la interfaz (arriba, abajo): el mapa se
 ## encuadra en el espacio libre entre ellas.
 var _insets := Vector2.ZERO
@@ -111,6 +126,7 @@ func _load_atlases() -> void:
 	_hud_icons = UiTheme.load_ui("hud_icons.png")
 	_weather_icons = UiTheme.load_ui("weather_icons.png")
 	_season_icons = UiTheme.load_ui("season_icons.png")
+	_palette_icons = UiTheme.load_ui("palette_icons.png")
 
 
 static func _icon(atlas: Texture2D, index: int) -> Texture2D:
@@ -162,6 +178,9 @@ func _build_ui() -> void:
 		_tool_buttons[t] = b
 
 	_build_species_palette()
+	_build_palette(Tool.PLANTS, plant_items())
+	_build_palette(Tool.LIQUIDS, liquid_items())
+	_build_palette(Tool.TERRAIN, terrain_items())
 
 	# Botón de historial después de las herramientas, con un espacio.
 	var gap := Control.new()
@@ -246,6 +265,8 @@ func _layout() -> void:
 
 ## Coloca el estado del cuervo (su alto cambia con el texto).
 func _place_status() -> void:
+	if not is_inside_tree():
+		return  # saliendo de la escena: la vista todavía puede avisar
 	var crow_label: Label = $HUD/CrowLabel
 	crow_label.size = Vector2.ZERO
 	crow_label.position = Vector2(4, get_viewport_rect().size.y - crow_label.get_combined_minimum_size().y - 2)
@@ -381,10 +402,13 @@ func _set_tool(t: Tool) -> void:
 	tool = t
 	_tool_buttons[t].set_pressed_no_signal(true)
 	_hint.text = TOOL_HINTS[t] if t != Tool.CROW else _spawn_hint()
+	if palette_choice.has(t) and t != Tool.CROW:
+		_hint.text = _palette_hint(t)
 	_view.preview_pos = Vector2.INF
-	if _species_box != null:
-		_species_box.visible = t == Tool.CROW
-		_place_species_palette()
+	_painting = false
+	for pt in _palettes:
+		_palettes[pt].visible = pt == t
+	_place_species_palette()
 
 
 # --- Criaturas ----------------------------------------------------------------
@@ -413,29 +437,153 @@ static func _species_icon(d: AnimalDef) -> Texture2D:
 
 
 func _build_species_palette() -> void:
-	_species_box = BoxContainer.new()
-	_species_box.vertical = true
-	_species_box.add_theme_constant_override("separation", 1)
-	_species_box.hide()
-	_hud.add_child(_species_box)
-	var group := ButtonGroup.new()
-	for sp in spawnable_species():
-		var b := _make_button(sp.name, group, sp.icon)
-		b.expand_icon = true
-		b.tooltip_text = "Soltar: %s" % sp.name
-		b.pressed.connect(set_spawn_species.bind(sp.id))
-		_species_box.add_child(b)
-		_species_buttons[sp.id] = b
+	_build_palette(Tool.CROW, spawnable_species(), "Soltar: %s")
+	_species_box = _palettes[Tool.CROW]
+	_species_buttons = _palette_buttons[Tool.CROW]
 	set_spawn_species(spawn_species)
 
 
-func set_spawn_species(id: StringName) -> void:
-	if not _species_buttons.has(id):
+## Crea la paleta de [param t]: una columna de botones con ícono, como la de
+## criaturas. Cada opción: {"id", "name", "icon"}.
+func _build_palette(t: Tool, items: Array, tooltip := "%s") -> void:
+	var box := BoxContainer.new()
+	box.vertical = true
+	box.add_theme_constant_override("separation", 1)
+	box.hide()
+	_hud.add_child(box)
+	_palettes[t] = box
+	_palette_buttons[t] = {}
+	var group := ButtonGroup.new()
+	for item in items:
+		var b := _make_button(item.name, group, item.icon)
+		b.expand_icon = true
+		b.tooltip_text = tooltip % item.name
+		b.pressed.connect(set_palette_choice.bind(t, item.id))
+		box.add_child(b)
+		_palette_buttons[t][item.id] = b
+	if not items.is_empty():
+		set_palette_choice(t, items[0].id)
+
+
+## Elige la opción [param id] de la paleta de [param t].
+func set_palette_choice(t: Tool, id: StringName) -> void:
+	if not _palette_buttons.has(t) or not _palette_buttons[t].has(id):
 		return
-	spawn_species = id
-	_species_buttons[id].set_pressed_no_signal(true)
-	if tool == Tool.CROW and _hint != null:
-		_hint.text = _spawn_hint()
+	palette_choice[t] = id
+	_palette_buttons[t][id].set_pressed_no_signal(true)
+	if t == Tool.CROW:
+		spawn_species = id
+	if tool == t and _hint != null:
+		_hint.text = _spawn_hint() if t == Tool.CROW else _palette_hint(t)
+
+
+func set_spawn_species(id: StringName) -> void:
+	set_palette_choice(Tool.CROW, id)
+
+
+func _palette_hint(t: Tool) -> String:
+	var id: StringName = palette_choice.get(t, &"")
+	var item_name := ""
+	for b in _palette_buttons[t]:
+		if b == id:
+			item_name = String(_palette_buttons[t][b].tooltip_text).to_lower()
+	match t:
+		Tool.PLANTS:
+			return "Toca tierra firme libre para plantar: %s." % item_name
+		Tool.LIQUIDS:
+			if id == &"pond":
+				return "Toca una celda libre para crear una charca."
+			if id == EcosystemState.DRY:
+				return "Toca o arrastra sobre el agua para secarla de a poco."
+			return "Toca o arrastra para llenar de %s." % item_name
+		Tool.TERRAIN:
+			return "Toca o arrastra para cambiar el suelo a %s." % item_name
+	return TOOL_HINTS[t]
+
+
+# --- Plantas, líquidos y terreno ---------------------------------------------
+
+## Índices de palette_icons.png (12x12): plantas 0-3, líquidos 4-7, terreno 8-12.
+const PALETTE_ICON := {
+	&"berry_bush": 0, &"tree_0": 1, &"tree_1": 2, &"tree_2": 3,
+	&"pond": 4, &"shallow_water": 5, &"deep_water": 6, &"dry": 7,
+	&"grass": 8, &"dirt": 9, &"sand": 10, &"forest_floor": 11, &"rock": 12,
+}
+## Terrenos que ofrece la paleta Terreno, en orden (el agua va en Líquidos).
+const PAINTABLE_TERRAINS: Array[StringName] = [&"grass", &"dirt", &"sand", &"forest_floor", &"rock"]
+
+
+func plant_items() -> Array[Dictionary]:
+	var out: Array[Dictionary] = [{"id": &"berry_bush", "name": _view.setup.food_def.display_name,
+			"icon": _palette_icon(&"berry_bush")}]
+	for i in WorldGrid.TREE_NAMES.size():
+		var id := StringName("tree_%d" % i)
+		out.append({"id": id, "name": WorldGrid.TREE_NAMES[i], "icon": _palette_icon(id)})
+	return out
+
+
+func liquid_items() -> Array[Dictionary]:
+	var out: Array[Dictionary] = [{"id": &"pond", "name": _view.setup.water_def.display_name, "icon": _palette_icon(&"pond")}]
+	for id: StringName in [&"shallow_water", &"deep_water"]:
+		var def := _terrain_def(id)
+		if def != null:
+			out.append({"id": id, "name": def.display_name, "icon": _palette_icon(id)})
+	out.append({"id": EcosystemState.DRY, "name": "Secar", "icon": _palette_icon(EcosystemState.DRY)})
+	return out
+
+
+func terrain_items() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for id in PAINTABLE_TERRAINS:
+		var def := _terrain_def(id)
+		if def != null:
+			out.append({"id": id, "name": def.display_name, "icon": _palette_icon(id)})
+	return out
+
+
+func _terrain_def(id: StringName) -> TerrainDef:
+	for t in _view.setup.world_gen.terrains:
+		if t.id == id:
+			return t
+	return null
+
+
+## Ícono de una opción: el de palette_icons.png si ya existe; si no, un recorte
+## del sprite o del tile que se ve en el mundo.
+func _palette_icon(id: StringName) -> Texture2D:
+	var icon := _atlas_icon(_palette_icons, PALETTE_ICON.get(id, 99))
+	if icon != null:
+		return icon
+	var path := ""
+	var region := Rect2()
+	if id == &"berry_bush":
+		path = "res://assets/sprites/resources/berry_bush.png"
+		region = Rect2(0, 0, 16, 16)
+	elif String(id).begins_with("tree_"):
+		var species := String(id).trim_prefix("tree_").to_int()
+		if ResourceLoader.exists("res://assets/sprites/props/trees.png"):
+			path = "res://assets/sprites/props/trees.png"
+			region = Rect2(0, (species * 4 + 1) * 32, 32, 32)
+		else:
+			path = "res://assets/sprites/props/tree.png"
+			region = Rect2(0, 0, 32, 32)
+	else:
+		var tid := id
+		if id == &"pond":
+			tid = &"shallow_water"
+		elif id == EcosystemState.DRY:
+			tid = &"sand"
+		var def := _terrain_def(tid)
+		if def == null:
+			return null
+		path = "res://assets/tilesets/terrain.png"
+		region = Rect2(0, def.atlas_row * 16, 16, 16)
+	if not ResourceLoader.exists(path):
+		return null
+	var at := AtlasTexture.new()
+	at.atlas = load(path)
+	at.region = region
+	return at
 
 
 func _spawn_hint() -> String:
@@ -446,15 +594,19 @@ func _spawn_hint() -> String:
 	return TOOL_HINTS[Tool.CROW]
 
 
-## La paleta va a la izquierda de la columna de herramientas, alineada con el botón Criaturas.
+## Cada paleta va a la izquierda de la columna de herramientas, alineada con su botón.
 func _place_species_palette() -> void:
-	if _species_box == null or _tool_box == null or not _tool_buttons.has(Tool.CROW):
+	if _tool_box == null:
 		return
-	_species_box.reset_size()
-	var btn: Button = _tool_buttons[Tool.CROW]
 	var vs := get_viewport_rect().size
-	var y := minf(_tool_box.position.y + btn.position.y, vs.y - _species_box.size.y - 4)
-	_species_box.position = Vector2(_tool_box.position.x - 3 - _species_box.size.x, maxf(2.0, y))
+	for t in _palettes:
+		var box: BoxContainer = _palettes[t]
+		if not box.visible or not _tool_buttons.has(t):
+			continue
+		box.reset_size()
+		var btn: Button = _tool_buttons[t]
+		var y := minf(_tool_box.position.y + btn.position.y, vs.y - box.size.y - 4)
+		box.position = Vector2(_tool_box.position.x - 3 - box.size.x, maxf(2.0, y))
 
 
 func _process(delta: float) -> void:
@@ -523,16 +675,26 @@ func _on_mouse_button(event: InputEventMouseButton) -> void:
 			if event.pressed:
 				_press_pos = event.position
 				_dragging = false
+				if _is_paint_tool() and _touches.size() <= 1:
+					_painting = true
+					_last_paint_cell = Vector2i(-1, -1)
+					_paint_at(_to_world(event.position))
 			else:
-				if not _dragging and _press_pos != Vector2.INF and _touches.size() <= 1:
+				if not _painting and not _dragging and _press_pos != Vector2.INF and _touches.size() <= 1:
 					_apply_tool(_to_world(event.position))
 				_press_pos = Vector2.INF
 				_dragging = false
+				_painting = false
 
 
 func _on_mouse_motion(event: InputEventMouseMotion) -> void:
 	var panning := event.button_mask & (MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE) != 0
-	if event.button_mask & MOUSE_BUTTON_MASK_LEFT and _press_pos != Vector2.INF and _touches.size() <= 1:
+	if _painting and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		if _touches.size() > 1:
+			_painting = false  # segundo dedo: pasa a mover o hacer zoom
+		else:
+			_paint_at(_to_world(event.position))
+	elif event.button_mask & MOUSE_BUTTON_MASK_LEFT and _press_pos != Vector2.INF and _touches.size() <= 1:
 		if _dragging or event.position.distance_to(_press_pos) > DRAG_THRESHOLD:
 			_dragging = true
 			panning = true
@@ -555,6 +717,11 @@ func _on_touch_drag(event: InputEventScreenDrag) -> void:
 	var d1 := event.position.distance_to(other)
 	_touches[event.index] = event.position
 	_dragging = true
+	_painting = false
+	# Con dos dedos el mapa también se arrastra (medio desplazamiento por dedo).
+	follow_selected = false
+	_camera.position -= (event.position - before) * 0.5 / _camera.zoom
+	_clamp_camera()
 	if d0 > 1.0:
 		_zoom_at((event.position + other) * 0.5, d1 / d0)
 
@@ -570,16 +737,53 @@ func _apply_tool(pos: Vector2) -> void:
 				else:
 					_history.hide()
 					_sheet.show_for(_view.selected_crow)
-		Tool.BUSH:
-			_tool_feedback(_view.place_source(_view.setup.food_def, pos))
-		Tool.WATER:
-			_tool_feedback(_view.place_source(_view.setup.water_def, pos))
+		Tool.PLANTS:
+			_tool_feedback(_plant(pos))
+		Tool.LIQUIDS, Tool.TERRAIN:
+			_last_paint_cell = Vector2i(-1, -1)
+			_paint_at(pos)
 		Tool.ERASE:
 			_tool_feedback(_view.erase_at(pos))
 		Tool.CROW:
 			_tool_feedback(_spawn_selected(pos))
 		Tool.LIGHTNING:
 			_view.strike(pos)
+	_update_preview(pos)
+
+
+## True si la herramienta pinta al arrastrar (terreno y líquidos menos la charca).
+func _is_paint_tool() -> bool:
+	return tool == Tool.TERRAIN or (tool == Tool.LIQUIDS and palette_choice.get(tool) != &"pond")
+
+
+func _plant(pos: Vector2) -> bool:
+	var id: StringName = palette_choice.get(Tool.PLANTS, &"berry_bush")
+	if String(id).begins_with("tree_"):
+		return _view.plant_tree(pos, String(id).trim_prefix("tree_").to_int())
+	return _view.place_source(_view.setup.food_def, pos)
+
+
+## Aplica el pincel de la paleta en la celda de [param pos], una vez por celda
+## en cada trazo. La charca no se pinta: se pone con un toque.
+func _paint_at(pos: Vector2) -> void:
+	var eco: EcosystemState = _view.ecosystem
+	if eco == null or eco.grid == null:
+		return
+	var cell := eco.grid.world_to_cell(pos)
+	if cell == _last_paint_cell:
+		return
+	var first := _last_paint_cell == Vector2i(-1, -1)
+	_last_paint_cell = cell
+	var id: StringName = palette_choice.get(tool, &"")
+	var ok := false
+	if tool == Tool.LIQUIDS and id == &"pond":
+		ok = _view.place_source(_view.setup.water_def, pos)
+	else:
+		ok = _view.paint_terrain(pos, id)
+		if ok and first:
+			Audio.play_ui(&"place_water" if tool == Tool.LIQUIDS else &"ui_click")
+	if first:
+		_tool_feedback(ok)
 	_update_preview(pos)
 
 
@@ -605,7 +809,7 @@ func _tool_feedback(ok: bool) -> void:
 
 
 func _update_preview(pos: Vector2) -> void:
-	if tool == Tool.INSPECT or tool == Tool.ERASE or _view.ecosystem == null:
+	if tool == Tool.INSPECT or _view.ecosystem == null:
 		_view.preview_pos = Vector2.INF
 		return
 	var eco: EcosystemState = _view.ecosystem
@@ -616,8 +820,15 @@ func _update_preview(pos: Vector2) -> void:
 		_view.preview_ok = _view.ecosystem.organism_at(pos, EcosystemState.LIGHTNING_RADIUS) != null
 	elif tool == Tool.CROW:
 		_view.preview_ok = _view.can_spawn(_spawn_def(), p)
-	else:
+	elif tool == Tool.ERASE:
+		_view.preview_ok = _view.can_erase(pos)
+	elif tool == Tool.PLANTS:
+		var id: StringName = palette_choice.get(Tool.PLANTS, &"")
+		_view.preview_ok = eco.can_plant_tree(p) if String(id).begins_with("tree_") else eco.can_place_source(p)
+	elif tool == Tool.LIQUIDS and palette_choice.get(Tool.LIQUIDS) == &"pond":
 		_view.preview_ok = eco.can_place_source(p)
+	else:
+		_view.preview_ok = eco.can_paint_terrain(p, palette_choice.get(tool, &""))
 
 
 # --- Cámara ----------------------------------------------------------------

@@ -10,6 +10,16 @@ var cell_size: int = 16
 var terrains: Array[TerrainDef] = []
 ## Índice en [member terrains] por celda, fila por fila.
 var cells: PackedByteArray = PackedByteArray()
+## Árboles: celda (Vector2i) -> especie (ver [constant TREE_NAMES]).
+var trees: Dictionary = {}
+## Tocones que dejan los árboles talados: celda -> especie.
+var stumps: Dictionary = {}
+
+## Especies de árbol, en el orden de las filas de trees.png.
+const TREE_NAMES := ["Roble", "Pino", "Abedul"]
+
+## Avisa que cambió el terreno o los árboles (la vista se redibuja).
+signal changed
 
 var _index_by_id: Dictionary = {}  # StringName -> int
 
@@ -25,6 +35,11 @@ func _init(w: int = 0, h: int = 0, size: int = 16, terrain_defs: Array[TerrainDe
 	cells.fill(0)
 
 
+## Número estable por celda para variantes visuales (no usa el RNG de la simulación).
+static func cell_hash(cell: Vector2i) -> int:
+	return absi((cell.x * 73856093) ^ (cell.y * 19349663))
+
+
 func in_bounds(cell: Vector2i) -> bool:
 	return cell.x >= 0 and cell.y >= 0 and cell.x < width and cell.y < height
 
@@ -38,6 +53,30 @@ func get_terrain(cell: Vector2i) -> TerrainDef:
 func set_terrain(cell: Vector2i, terrain_id: StringName) -> void:
 	if in_bounds(cell) and _index_by_id.has(terrain_id):
 		cells[cell.y * width + cell.x] = _index_by_id[terrain_id]
+
+
+func has_terrain_id(terrain_id: StringName) -> bool:
+	return _index_by_id.has(terrain_id)
+
+
+func terrain_def(terrain_id: StringName) -> TerrainDef:
+	return terrains[_index_by_id[terrain_id]] if _index_by_id.has(terrain_id) else null
+
+
+## Cambia el terreno de una celda (lo usa el jugador). Si el nuevo terreno es
+## agua o roca, el árbol y el tocón de la celda desaparecen. Devuelve si cambió.
+func paint_terrain(cell: Vector2i, terrain_id: StringName) -> bool:
+	if not in_bounds(cell) or not _index_by_id.has(terrain_id):
+		return false
+	var index: int = _index_by_id[terrain_id]
+	if cells[cell.y * width + cell.x] == index:
+		return false
+	cells[cell.y * width + cell.x] = index
+	if not can_hold_tree(cell):
+		trees.erase(cell)
+		stumps.erase(cell)
+	changed.emit()
+	return true
 
 
 func is_passable(cell: Vector2i) -> bool:
@@ -56,13 +95,57 @@ func is_water(cell: Vector2i) -> bool:
 	return t != null and t.is_water
 
 
-## True si la celda tiene un árbol. Es estable por celda y no usa el RNG de la
-## simulación, así la vista y la lógica ven los mismos árboles.
+## True si la celda tiene un árbol (los que vuelan duermen en ellos).
 func has_tree(cell: Vector2i) -> bool:
+	return trees.has(cell)
+
+
+## Especie del árbol de la celda, o -1 si no hay.
+func tree_species(cell: Vector2i) -> int:
+	return trees.get(cell, -1)
+
+
+## True si en la celda puede crecer un árbol: tierra firme transitable.
+func can_hold_tree(cell: Vector2i) -> bool:
 	var t := get_terrain(cell)
-	if t == null or t.tree_one_in <= 0 or not t.passable:
+	return t != null and t.passable and not t.is_water
+
+
+## Planta un árbol de [param species] (0 roble, 1 pino, 2 abedul). Devuelve si pudo.
+func plant_tree(cell: Vector2i, species: int) -> bool:
+	if trees.has(cell) or not can_hold_tree(cell) or species < 0 or species >= TREE_NAMES.size():
 		return false
-	return absi((cell.x * 92837111) ^ (cell.y * 689287499)) % t.tree_one_in == 0
+	trees[cell] = species
+	stumps.erase(cell)
+	changed.emit()
+	return true
+
+
+## Tala el árbol de la celda y deja un tocón. Devuelve si había árbol.
+func cut_tree(cell: Vector2i) -> bool:
+	if not trees.has(cell):
+		return false
+	stumps[cell] = trees[cell]
+	trees.erase(cell)
+	changed.emit()
+	return true
+
+
+## Siembra los árboles iniciales: 1 de cada [member TerrainDef.tree_one_in]
+## celdas de cada terreno, elegidas sin usar el RNG de la simulación (así un
+## mundo viejo sin árboles guardados recupera los mismos).
+func generate_trees() -> void:
+	trees.clear()
+	stumps.clear()
+	for y in height:
+		for x in width:
+			var cell := Vector2i(x, y)
+			var t := get_terrain(cell)
+			if t == null or t.tree_one_in <= 0 or not can_hold_tree(cell):
+				continue
+			var h := absi((cell.x * 92837111) ^ (cell.y * 689287499))
+			if h % t.tree_one_in == 0:
+				trees[cell] = (h / t.tree_one_in) % TREE_NAMES.size()
 
 
 ## Celda más cercana a [param pos] (dentro de [param radius]) que cumple
@@ -172,7 +255,26 @@ func to_dict() -> Dictionary:
 		"cell_size": cell_size,
 		"terrain_ids": ids,
 		"cells": Marshalls.raw_to_base64(cells),
+		"trees": _cells_to_array(trees),
+		"stumps": _cells_to_array(stumps),
 	}
+
+
+## Diccionario celda -> entero como lista plana [x, y, valor, ...] en orden de celda.
+static func _cells_to_array(d: Dictionary) -> Array:
+	var keys := d.keys()
+	keys.sort_custom(func(a, b): return a.y < b.y or (a.y == b.y and a.x < b.x))
+	var out := []
+	for c in keys:
+		out.append_array([c.x, c.y, d[c]])
+	return out
+
+
+static func _array_to_cells(a: Array) -> Dictionary:
+	var out := {}
+	for i in range(0, a.size() - 2, 3):
+		out[Vector2i(int(a[i]), int(a[i + 1]))] = int(a[i + 2])
+	return out
 
 
 ## Restaura las celdas guardadas. Los TerrainDef deben venir de los datos.
@@ -187,3 +289,9 @@ func load_dict(data: Dictionary) -> void:
 		var saved_index := raw[i] if i < raw.size() else 0
 		var tid := StringName(saved_ids[saved_index]) if saved_index < saved_ids.size() else &""
 		cells[i] = _index_by_id.get(tid, 0)
+	if data.has("trees"):
+		trees = _array_to_cells(data.get("trees", []))
+		stumps = _array_to_cells(data.get("stumps", []))
+	else:
+		generate_trees()  # partidas de antes de los árboles guardados
+	changed.emit()

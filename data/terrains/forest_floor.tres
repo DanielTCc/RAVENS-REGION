@@ -11,3 +11,4 @@ visibility = 0.6
 atlas_row = 1
 color = Color(0.24313726, 0.41960785, 0.20392157, 1)
 tree_one_in = 5
+edge_priority = 4
