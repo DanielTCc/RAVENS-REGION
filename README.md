@@ -63,9 +63,11 @@ Las partidas y las opciones se guardan solas en el dispositivo.
 | Seguir al cuervo con la cámara | Botón del ojo o `F` (con zoom) | Botón del ojo |
 | Menú (guardar, cargar, opciones, salir) | `Esc` o el botón de menú | Botón de menú o "atrás" |
 
-**Herramientas:** lupa (ver), arbusto de bayas, charca, borrar y criaturas. Con *Criaturas*
+**Herramientas:** lupa (ver), arbusto de bayas, charca, borrar, criaturas y rayo. Con *Criaturas*
 se abre una paleta para elegir cuervo, vaca, caballo, oveja o gallina y soltarla donde toques
-(los animales de tierra no se pueden soltar en el agua).
+(los animales de tierra no se pueden soltar en el agua). El *Rayo* fulmina al animal o cuervo
+que toques. Al tocar un animal con la lupa se abre su **ficha**: necesidades, qué piensa hacer y
+todo lo que sabe (fuentes que recuerda, su manada, su gallinero, el agua que vio).
 
 <p align="center">
   <img src="docs/imagenes/movil.png" alt="El juego en un celular en vertical" width="270">

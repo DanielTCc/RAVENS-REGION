@@ -153,7 +153,7 @@ func attach_world(eco: EcosystemState) -> void:
 	_state_timers.clear()
 	if world != null:
 		world.event_logged.connect(_on_world_event)
-		for crow in world.crows:
+		for crow in world.organisms():
 			_crow_actions[crow.id] = crow.action
 
 
@@ -196,6 +196,9 @@ func _on_world_event(event: Dictionary) -> void:
 	var cue := cue_for_event(event)
 	if cue != null:
 		play_cue(cue, _event_position(event))
+	if String(event.get("type", "")) == "lightning_strike":
+		# El trueno llega un instante después del chasquido.
+		get_tree().create_timer(0.25, true, false, true).timeout.connect(func(): play_named(&"thunder"))
 
 
 func _event_position(event: Dictionary) -> Vector2:
@@ -210,13 +213,11 @@ func _event_position(event: Dictionary) -> Vector2:
 	return Vector2.INF  # sin lugar: suena sin posición
 
 
+## Cuervo o animal con ese id (los eventos lo nombran con la clave "crow").
 func _crow(id) -> CrowState:
 	if world == null or not (id is int or id is float):
 		return null
-	for c in world.crows:
-		if c.id == int(id):
-			return c
-	return null
+	return world.get_organism(int(id))
 
 
 func _source(id) -> ResourceSource:
@@ -371,7 +372,7 @@ func _poll_states(elapsed: float) -> void:
 		return
 	var paused := Simulation.clock.paused
 	var listen := listener_position()
-	for crow in world.crows:
+	for crow in world.organisms():
 		var prev: int = _crow_actions.get(crow.id, crow.action)
 		_crow_actions[crow.id] = crow.action
 		var bank: SoundBank = crow.def.sound_bank

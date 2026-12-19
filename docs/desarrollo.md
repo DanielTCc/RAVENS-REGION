@@ -21,6 +21,13 @@ jugadores está en el [README](../README.md).
   memoria; *Arbusto* y *Agua* crean fuentes en una celda libre; *Borrar* quita una fuente; *Criaturas*
   abre una paleta (cuervo, vaca, caballo, oveja, gallina, con el primer cuadro de cada hoja como ícono)
   y suelta la elegida donde se toque; los animales solo en tierra firme y su casa es ese lugar. Esc vuelve a *Ver*. Todo queda registrado como eventos de la simulación.
+- **Rayo** (herramienta): mata de un rayazo a los cuervos y animales que estén a menos de 12 unidades
+  del punto tocado (`EcosystemState.strike_lightning`, causa `lightning`), quema el pasto de la celda
+  y suena el chasquido (`lightning_strike`) seguido del trueno. Evento `lightning_strike`.
+- **Ficha** (botón o tecla I; se abre sola al tocar un animal con *Ver*): estado, necesidades, qué
+  piensa hacer (puntajes del decisor) y lo que sabe: fuentes que recuerda con su fiabilidad, cuánto
+  del mapa conoce, dónde duerme, su gallinero, el agua que recuerda, su manada y el pasto donde está
+  (`OrganismSheet`, `scenes/ui/inspect_panel.gd`).
 - **Menú de pausa**: Esc, el botón de menú o "atrás" en Android. Continuar, Opciones, Nuevo mundo,
   Menú principal y Salir.
 - **Historia** (botón o tecla H): la vida del cuervo seleccionado, del hecho más reciente al más
@@ -178,6 +185,12 @@ Al morir, el cuerpo queda en el mapa y se descompone (`CrowState.decomposition`,
 se duplica cada 10 °C más (`EcosystemState.decomposition_rate`) y casi se detiene con helada. La
 vista usa 4 etapas (fresco, hinchado con moscas, restos, huesos; `assets/sprites/crow/crow_corpse.png`
 y la fila 4 de cada hoja de animal) y al final se desvanece. Evento `remains_gone`.
+
+## Sonidos de los animales
+
+Cada especie tiene su banco (`data/audio/animals/<especie>_sounds.tres`): voz al nacer o al soltarla y
+de vez en cuando quieta o caminando, al comer, y al morir. Las señales buscan
+`assets/audio/sfx/animals/<especie>/{call,eat,death}_N.wav`; si un archivo no está, no suena.
 
 ## Sprites de los animales
 

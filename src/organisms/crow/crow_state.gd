@@ -463,6 +463,14 @@ func _die(world, cause: StringName, tick_index: int) -> void:
 	})
 
 
+## Lo mata algo de afuera (un rayo del jugador, por ejemplo). Devuelve si estaba vivo.
+func kill(world, cause: StringName) -> bool:
+	if not alive:
+		return false
+	_die(world, cause, world.current_tick)
+	return true
+
+
 ## Tipo del evento de muerte (cada especie puede tener el suyo).
 func death_event() -> StringName:
 	return &"crow_died"

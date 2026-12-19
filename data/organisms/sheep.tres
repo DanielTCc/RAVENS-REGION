@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://src/organisms/need_def.gd" id="3_vixvx"]
 [ext_resource type="Script" path="res://src/organisms/perception/perception_def.gd" id="4_vxxg6"]
 [ext_resource type="Script" path="res://src/organisms/animals/animal_def.gd" id="5_td0k0"]
+[ext_resource type="Resource" path="res://data/audio/animals/sheep_sounds.tres" id="6_e8n75"]
 
 [sub_resource type="Resource" id="Resource_42npe"]
 script = ExtResource("2_e8n75")
@@ -60,3 +61,4 @@ reach_distance = 5.0
 sleep_spot = &"land"
 corpse_decay_ticks = 8640
 display_name = "Oveja"
+sound_bank = ExtResource("6_e8n75")
