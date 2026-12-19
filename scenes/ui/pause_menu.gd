@@ -41,7 +41,7 @@ func _init() -> void:
 		["Opciones", _show_options],
 		["Nuevo mundo", func(): new_world_requested.emit()],
 		["Menú principal", func(): main_menu_requested.emit()],
-		["Salir del juego", func(): get_tree().quit()],
+		["Salir del juego", func(): Audio.quit_game()],
 	]:
 		var b := UiTheme.menu_button(item[0])
 		b.pressed.connect(item[1])

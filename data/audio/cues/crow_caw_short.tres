@@ -7,6 +7,6 @@ script = ExtResource("1_7j3aa")
 id = &"crow_caw_short"
 folder = "res://assets/audio/sfx/crow"
 prefix = "caw_short"
-volume_db = -3.0
+volume_db = -9.5
 max_instances = 2
 cooldown = 0.4
