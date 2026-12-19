@@ -16,6 +16,8 @@ const BEHAVIOR_SEEK := &"seek_resource"
 const BEHAVIOR_REST := &"rest"
 const BEHAVIOR_EXPLORE := &"explore"
 const BEHAVIOR_IDLE := &"idle"
+## Fuente de la comida en curso cuando pasta (no es una ResourceSource).
+const PASTURE := -2
 
 var id: int = 0
 var name: String = ""
@@ -44,9 +46,16 @@ var intent_since: int = 0
 ## Camino actual (puntos de mundo) y destino para el que se calculó.
 var path: PackedVector2Array = PackedVector2Array()
 var path_goal: Vector2 = Vector2.INF
+## Multiplicadores de velocidad y gasto al moverse (galope). No se persisten:
+## cada conducta los fija en cada tick.
+var speed_mult: float = 1.0
+var move_cost_mult: float = 1.0
 ## Observaciones del último escaneo de percepción (no se persisten).
 var perceived: Array[Dictionary] = []
 var perception_radius: float = 0.0
+## Cache de la entrada "unexplored" del decisor (no se persiste).
+var unexplored_cache: float = 0.0
+var unexplored_tick: int = -1
 ## Puntajes de la última decisión, para depurar y mostrar (no se persisten).
 var last_scores: Dictionary = {}
 
@@ -58,10 +67,18 @@ var _session_gain := 0.0
 var _session_source := -1
 var _session_need: StringName = &""
 
+## Lugar elegido para dormir o descansar (árbol o tierra firme), INF si ninguno.
+var rest_spot: Vector2 = Vector2.INF
+var _rest_fallback := false
+
 var alive: bool = true
 var death_cause: StringName = &""
 var death_tick: int = -1
 var age_ticks: int = 0
+## Descomposición del cuerpo después de morir: 0 = recién muerto, 1 = ya no queda nada.
+var decomposition: float = 0.0
+## True cuando el cuerpo terminó de descomponerse (ya no se dibuja).
+var remains_gone: bool = false
 
 
 func _init(crow_id: int = 0, crow_def: CrowDef = null, pos: Vector2 = Vector2.ZERO) -> void:
@@ -75,6 +92,7 @@ func _init(crow_id: int = 0, crow_def: CrowDef = null, pos: Vector2 = Vector2.ZE
 ## Avanza un tick. `world` es un EcosystemState. Devuelve false si está muerto.
 func tick(world, tick_index: int) -> bool:
 	if not alive:
+		_decompose(world)
 		return false
 	age_ticks += 1
 	needs.decay(world.decay_multipliers(needs.defs.keys()))
@@ -102,7 +120,7 @@ func perceive(world, tick_index: int) -> void:
 	if def.perception.interval_ticks > 1 and tick_index % def.perception.interval_ticks != 0:
 		return
 	perception_radius = Perception.effective_radius(def.perception, world, position, tick_index)
-	perceived = Perception.scan(world, position, perception_radius, tick_index)
+	perceived = filter_usable(Perception.scan(world, position, perception_radius, tick_index))
 	var changes := memory.update_from_perception(perceived, position, perception_radius, tick_index)
 	memory.mark_seen_area(position, perception_radius, world.cell_size(), tick_index)
 	for source_id in changes.discovered:
@@ -115,6 +133,12 @@ func perceive(world, tick_index: int) -> void:
 		world.log_event(&"source_forgotten", {"crow": id, "source": source_id})
 
 
+## Lo que le sirve de lo percibido. El cuervo usa todas las fuentes; otras
+## especies ignoran las que no pueden aprovechar (ver AnimalState).
+func filter_usable(observations: Array[Dictionary]) -> Array[Dictionary]:
+	return observations
+
+
 ## Necesidad que está saciando ahora (vacío si no come ni bebe). Solo lectura.
 func consuming_need() -> StringName:
 	return _session_need if action == Action.CONSUMING else &""
@@ -125,8 +149,10 @@ func consuming_need() -> StringName:
 ## Elige la intención con el decisor por utilidad de la especie. Sin
 ## decisor, regla mínima: atender la necesidad urgente más baja.
 func _decide(world, tick_index: int) -> void:
+	if def.decide_interval_ticks > 1 and intent != &"" and (tick_index + id) % def.decide_interval_ticks != 0:
+		return
 	if def.brain != null:
-		var choice := UtilityBrain.choose(def.brain, CrowContext.new(self, world, tick_index), intent, rng)
+		var choice := UtilityBrain.choose(def.brain, make_context(world, tick_index), intent, rng)
 		last_scores = choice.scores
 		var chosen: ActionDef = choice.action
 		if chosen != null and chosen.id != intent:
@@ -147,6 +173,11 @@ func _decide(world, tick_index: int) -> void:
 		_start_intent(world, StringName("seek_%s" % urgent), BEHAVIOR_SEEK, urgent, tick_index, 0.0)
 
 
+## Entradas del decisor. Las especies con conductas propias lo reemplazan.
+func make_context(world, tick_index: int) -> CrowContext:
+	return CrowContext.new(self, world, tick_index)
+
+
 func _ratio(need: StringName) -> float:
 	return needs.get_value(need) / needs.defs[need].max_value
 
@@ -160,6 +191,7 @@ func _start_intent(world, intent_id: StringName, behavior_id: StringName, param:
 	target_source_id = -1
 	explore_target = Vector2.INF
 	intent_since = tick_index
+	_clear_rest_spot()
 	clear_path()
 	if previous != intent_id and behavior_id != BEHAVIOR_IDLE:
 		stats.decisions += 1
@@ -175,8 +207,11 @@ func _end_meal(world) -> void:
 			stats.drinks += 1
 		else:
 			stats.meals += 1
-		world.log_event(&"fed", {"crow": id, "need": String(_session_need), "source": _session_source,
-				"gain": snappedf(_session_gain, 0.1), "value": snappedf(needs.get_value(_session_need), 0.1)})
+		var data := {"crow": id, "need": String(_session_need), "source": _session_source,
+				"gain": snappedf(_session_gain, 0.1), "value": snappedf(needs.get_value(_session_need), 0.1)}
+		if _session_source == PASTURE:
+			data["pasture"] = true
+		world.log_event(&"fed", data)
 	_session_gain = 0.0
 	_session_source = -1
 	_session_need = &""
@@ -189,16 +224,26 @@ func _end_intent() -> void:
 	goal_need = &""
 	target_source_id = -1
 	explore_target = Vector2.INF
+	_clear_rest_spot()
 	clear_path()
+
+
+func _clear_rest_spot() -> void:
+	rest_spot = Vector2.INF
+	_rest_fallback = false
 
 
 # --- Conductas -------------------------------------------------------------
 
 func _run_behavior(world, tick_index: int) -> Status:
+	speed_mult = 1.0
+	move_cost_mult = 1.0
 	match behavior:
 		BEHAVIOR_SEEK:
 			return _seek_resource(world, tick_index)
 		BEHAVIOR_REST:
+			if not _go_to_rest_spot(world):
+				return Status.RUNNING
 			action = Action.RESTING
 			needs.change(def.rest_need, def.rest_recovery_per_tick)
 			# Con decisor, descansar sigue hasta que otra acción gane;
@@ -208,9 +253,78 @@ func _run_behavior(world, tick_index: int) -> Status:
 			return Status.RUNNING
 		BEHAVIOR_EXPLORE:
 			return _explore(world, tick_index)
-		_:
+		BEHAVIOR_IDLE, &"":
 			action = Action.IDLE
 			return Status.DONE
+	return _run_species_behavior(world, tick_index)
+
+
+## Conductas propias de otras especies (ver AnimalState). El cuervo no tiene.
+func _run_species_behavior(_world, _tick_index: int) -> Status:
+	action = Action.IDLE
+	return Status.DONE
+
+
+# --- Dormir y descansar ------------------------------------------------------
+
+## Va al lugar de descanso. Devuelve true cuando ya está ahí.
+func _go_to_rest_spot(world) -> bool:
+	if world.grid == null:
+		return true
+	if rest_spot == Vector2.INF:
+		rest_spot = find_rest_spot(world, def.sleep_spot)
+	elif _exhausted() and not _rest_fallback:
+		# Sin fuerzas para llegar al árbol: se queda en la tierra firme más cercana.
+		_rest_fallback = true
+		rest_spot = find_rest_spot(world, &"land")
+		clear_path()
+	if position.distance_to(rest_spot) <= def.reach_distance:
+		return true
+	action = Action.MOVING
+	if not travel_to(world, rest_spot):
+		# No llega: prueba en tierra firme y, si tampoco, descansa donde está.
+		if not _rest_fallback:
+			_rest_fallback = true
+			rest_spot = find_rest_spot(world, &"land")
+		else:
+			rest_spot = position
+		clear_path()
+	return false
+
+
+## Lugar para dormir según [param kind]: el árbol más cercano (&"tree") o la
+## tierra firme más cercana (&"land"). Nunca una celda de agua. Sin árbol a
+## mano, tierra firme; sin nada, donde está.
+func find_rest_spot(world, kind: StringName) -> Vector2:
+	var grid: WorldGrid = world.grid
+	if grid == null:
+		return position
+	var radius := def.sleep_search_radius
+	if _exhausted():
+		radius = minf(radius, 48.0)
+	if kind == &"tree":
+		var tree := grid.nearest_cell(position, radius, grid.has_tree)
+		if tree.x >= 0:
+			return grid.cell_to_world(tree)
+	var here := grid.world_to_cell(position)
+	if grid.is_passable(here) and not grid.is_water(here):
+		return position
+	var land := grid.nearest_cell(position, radius * 2.0,
+			func(c: Vector2i) -> bool: return grid.is_passable(c) and not grid.is_water(c))
+	return grid.cell_to_world(land) if land.x >= 0 else position
+
+
+## Muy cansado: ya no puede ir lejos a buscar dónde dormir.
+func _exhausted() -> bool:
+	var n: NeedDef = needs.defs.get(def.rest_need)
+	return n != null and needs.get_value(def.rest_need) < n.urgent_threshold * 0.5
+
+
+## True si está descansando en un árbol (la vista lo dibuja en la copa).
+func is_perched(world) -> bool:
+	if action != Action.RESTING or world.grid == null or def.sleep_spot != &"tree":
+		return false
+	return world.grid.has_tree(world.grid.world_to_cell(position))
 
 
 ## Busca y consume una fuente recordada de [member behavior_param]. Si no
@@ -309,7 +423,7 @@ func travel_to(world, target: Vector2) -> bool:
 			return false
 	var cost: float = world.move_cost_at(position)
 	var start := position
-	var budget := def.move_speed / cost
+	var budget := def.move_speed * speed_mult / cost
 	while budget > 0.0 and not path.is_empty():
 		var waypoint := path[0]
 		var d := position.distance_to(waypoint)
@@ -320,7 +434,7 @@ func travel_to(world, target: Vector2) -> bool:
 		else:
 			position = position.move_toward(waypoint, budget)
 			budget = 0.0
-	needs.change(def.rest_need, -def.move_energy_cost_per_tick * cost)
+	needs.change(def.rest_need, -def.move_energy_cost_per_tick * cost * move_cost_mult)
 	stats.distance += start.distance_to(position)
 	return true
 
@@ -339,7 +453,7 @@ func _die(world, cause: StringName, tick_index: int) -> void:
 	death_cause = cause
 	death_tick = tick_index
 	_end_intent()
-	world.log_event(&"crow_died", {
+	world.log_event(death_event(), {
 		"crow": id,
 		"name": name,
 		"cause": String(cause),
@@ -347,6 +461,21 @@ func _die(world, cause: StringName, tick_index: int) -> void:
 		"x": position.x,
 		"y": position.y,
 	})
+
+
+## Tipo del evento de muerte (cada especie puede tener el suyo).
+func death_event() -> StringName:
+	return &"crow_died"
+
+
+## El cuerpo se descompone más rápido con calor y casi nada con helada.
+func _decompose(world) -> void:
+	if remains_gone or def.corpse_decay_ticks <= 0:
+		return
+	decomposition = minf(1.0, decomposition + world.decomposition_rate() / float(def.corpse_decay_ticks))
+	if decomposition >= 1.0:
+		remains_gone = true
+		world.log_event(&"remains_gone", {"crow": id, "name": name, "x": position.x, "y": position.y})
 
 
 func to_dict() -> Dictionary:
@@ -370,6 +499,10 @@ func to_dict() -> Dictionary:
 		"death_cause": String(death_cause),
 		"death_tick": death_tick,
 		"age_ticks": age_ticks,
+		"decomposition": decomposition,
+		"remains_gone": remains_gone,
+		"rest_spot": [rest_spot.x, rest_spot.y] if rest_spot != Vector2.INF else null,
+		"rest_fallback": _rest_fallback,
 		"needs": needs.to_dict(),
 		"memory": memory.to_dict(),
 		"stats": stats.duplicate(),
@@ -402,6 +535,11 @@ func load_dict(data: Dictionary) -> void:
 	death_cause = StringName(data.get("death_cause", ""))
 	death_tick = int(data.get("death_tick", -1))
 	age_ticks = int(data.get("age_ticks", 0))
+	decomposition = float(data.get("decomposition", 0.0))
+	remains_gone = bool(data.get("remains_gone", false))
+	var rs = data.get("rest_spot")
+	rest_spot = Vector2(float(rs[0]), float(rs[1])) if rs is Array and rs.size() == 2 else Vector2.INF
+	_rest_fallback = bool(data.get("rest_fallback", false))
 	needs.load_dict(data.get("needs", {}))
 	memory.load_dict(data.get("memory", {}))
 	var st: Dictionary = data.get("stats", {})

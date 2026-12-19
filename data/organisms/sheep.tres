@@ -1,0 +1,62 @@
+[gd_resource type="Resource" script_class="AnimalDef" format=3]
+
+[ext_resource type="Resource" path="res://data/ai/sheep_brain.tres" id="1_ghuot"]
+[ext_resource type="Script" path="res://src/organisms/memory/memory_def.gd" id="2_e8n75"]
+[ext_resource type="Script" path="res://src/organisms/need_def.gd" id="3_vixvx"]
+[ext_resource type="Script" path="res://src/organisms/perception/perception_def.gd" id="4_vxxg6"]
+[ext_resource type="Script" path="res://src/organisms/animals/animal_def.gd" id="5_td0k0"]
+
+[sub_resource type="Resource" id="Resource_42npe"]
+script = ExtResource("2_e8n75")
+
+[sub_resource type="Resource" id="Resource_c3opx"]
+script = ExtResource("3_vixvx")
+id = &"hunger"
+initial_value = 80.0
+decay_per_tick = 0.075
+urgent_threshold = 45.0
+
+[sub_resource type="Resource" id="Resource_dm4ia"]
+script = ExtResource("3_vixvx")
+id = &"thirst"
+initial_value = 95.0
+urgent_threshold = 45.0
+
+[sub_resource type="Resource" id="Resource_f1a30"]
+script = ExtResource("3_vixvx")
+id = &"energy"
+initial_value = 90.0
+decay_per_tick = 0.04
+urgent_threshold = 25.0
+
+[sub_resource type="Resource" id="Resource_km62p"]
+script = ExtResource("4_vxxg6")
+radius = 88.0
+interval_ticks = 4
+
+[resource]
+script = ExtResource("5_td0k0")
+name_prefix = "Oveja"
+graze_terrains = Array[StringName]([&"grass"])
+graze_per_tick = 0.55
+grass_bite = 0.012
+herd_radius = 28.0
+herd_sense_radius = 220.0
+sprite_sheet = "res://assets/sprites/animals/sheep.png"
+frame_size = Vector2i(24, 24)
+sprite_anchor = Vector2(12, 21)
+fallback_color = Color(0.8392157, 0.8117647, 0.68235296, 1)
+fallback_accent = Color(0.23921569, 0.24313726, 0.26666668, 1)
+species_id = &"sheep"
+needs = Array[ExtResource("3_vixvx")]([SubResource("Resource_c3opx"), SubResource("Resource_dm4ia"), SubResource("Resource_f1a30")])
+perception = SubResource("Resource_km62p")
+memory = SubResource("Resource_42npe")
+brain = ExtResource("1_ghuot")
+decide_interval_ticks = 4
+rest_recovery_per_tick = 0.5
+move_speed = 1.1
+move_energy_cost_per_tick = 0.04
+reach_distance = 5.0
+sleep_spot = &"land"
+corpse_decay_ticks = 8640
+display_name = "Oveja"

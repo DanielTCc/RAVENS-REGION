@@ -6,6 +6,40 @@
 [ext_resource type="Resource" path="res://data/resources/water_pond.tres" id="4_pond"]
 [ext_resource type="Resource" path="res://data/climate/climate.tres" id="6_climate"]
 [ext_resource type="Resource" path="res://data/worlds/prototype_gen.tres" id="5_gecqq"]
+[ext_resource type="Script" path="res://src/world/animal_spawn.gd" id="7_spawn"]
+[ext_resource type="Resource" path="res://data/organisms/cow.tres" id="8_cow"]
+[ext_resource type="Resource" path="res://data/organisms/horse.tres" id="9_horse"]
+[ext_resource type="Resource" path="res://data/organisms/sheep.tres" id="10_sheep"]
+[ext_resource type="Resource" path="res://data/organisms/chicken.tres" id="11_chicken"]
+
+[sub_resource type="Resource" id="spawn_cows"]
+script = ExtResource("7_spawn")
+def = ExtResource("8_cow")
+count = 4
+group_radius = 40.0
+spawn_terrains = Array[StringName]([&"grass"])
+
+[sub_resource type="Resource" id="spawn_horses"]
+script = ExtResource("7_spawn")
+def = ExtResource("9_horse")
+count = 3
+group_radius = 48.0
+spawn_terrains = Array[StringName]([&"grass", &"dirt"])
+
+[sub_resource type="Resource" id="spawn_sheep"]
+script = ExtResource("7_spawn")
+def = ExtResource("10_sheep")
+count = 6
+group_radius = 28.0
+spawn_terrains = Array[StringName]([&"grass"])
+
+[sub_resource type="Resource" id="spawn_chickens"]
+script = ExtResource("7_spawn")
+def = ExtResource("11_chicken")
+count = 5
+group_radius = 24.0
+spawn_terrains = Array[StringName]([&"grass", &"dirt"])
+near_water = true
 
 [resource]
 script = ExtResource("1_setup")
@@ -20,3 +54,4 @@ area = Rect2(0, 0, 640, 352)
 world_gen = ExtResource("5_gecqq")
 initial_knowledge_radius = 192.0
 climate = ExtResource("6_climate")
+animal_spawns = Array[ExtResource("7_spawn")]([SubResource("spawn_cows"), SubResource("spawn_horses"), SubResource("spawn_sheep"), SubResource("spawn_chickens")])
