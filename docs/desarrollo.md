@@ -18,8 +18,9 @@ jugadores está en el [README](../README.md).
 - **Cámara**: rueda del mouse o pellizco para acercar; arrastrar (clic izquierdo con "Ver", o clic
   derecho/medio con cualquier herramienta, o un dedo) para moverse.
 - **Herramientas** (columna derecha): *Ver* selecciona un cuervo o una fuente y muestra su estado y su
-  memoria; *Arbusto* y *Agua* crean fuentes en una celda libre; *Borrar* quita una fuente; *Cuervo*
-  suelta un cuervo nuevo. Esc vuelve a *Ver*. Todo queda registrado como eventos de la simulación.
+  memoria; *Arbusto* y *Agua* crean fuentes en una celda libre; *Borrar* quita una fuente; *Criaturas*
+  abre una paleta (cuervo, vaca, caballo, oveja, gallina, con el primer cuadro de cada hoja como ícono)
+  y suelta la elegida donde se toque; los animales solo en tierra firme y su casa es ese lugar. Esc vuelve a *Ver*. Todo queda registrado como eventos de la simulación.
 - **Menú de pausa**: Esc, el botón de menú o "atrás" en Android. Continuar, Opciones, Nuevo mundo,
   Menú principal y Salir.
 - **Historia** (botón o tecla H): la vida del cuervo seleccionado, del hecho más reciente al más

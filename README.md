@@ -40,7 +40,7 @@ Las partidas y las opciones se guardan solas en el dispositivo.
   descubrió, dónde durmió.
 - **Controlar el tiempo.** Pausa o acelera el tiempo hasta x50 para ver pasar estaciones enteras.
 - **Cambiar el mundo.** Planta arbustos de bayas, crea charcas, borra fuentes o suelta
-  cuervos nuevos, y mira cómo se adaptan.
+  cuervos, vacas, caballos, ovejas y gallinas, y mira cómo se adaptan.
 - **Ver pasar el año.** Primavera, verano, otoño e invierno cambian la comida, el agua y
   el clima: lluvia, nieve y tormentas. El invierno es la época más dura.
 - **Guardar tu mundo.** Hay 3 ranuras de guardado. Con la misma *semilla* se genera
@@ -63,7 +63,9 @@ Las partidas y las opciones se guardan solas en el dispositivo.
 | Seguir al cuervo con la cámara | Botón del ojo o `F` (con zoom) | Botón del ojo |
 | Menú (guardar, cargar, opciones, salir) | `Esc` o el botón de menú | Botón de menú o "atrás" |
 
-**Herramientas:** lupa (ver), arbusto de bayas, charca, borrar y cuervo nuevo.
+**Herramientas:** lupa (ver), arbusto de bayas, charca, borrar y criaturas. Con *Criaturas*
+se abre una paleta para elegir cuervo, vaca, caballo, oveja o gallina y soltarla donde toques
+(los animales de tierra no se pueden soltar en el agua).
 
 <p align="center">
   <img src="docs/imagenes/movil.png" alt="El juego en un celular en vertical" width="270">

@@ -22,7 +22,7 @@ const INTENT_NAMES := {
 	"": "nada",
 }
 ## Eventos que cuentan la vida del cuervo sin el detalle de cada decisión.
-const IMPORTANT := ["crow_born", "crow_died", "animal_born", "animal_died", "remains_gone",
+const IMPORTANT := ["crow_born", "crow_died", "animal_born", "animal_died", "remains_gone", "player_spawned",
 		"source_discovered", "found_empty_source", "fed", "source_forgotten"]
 ## Eventos que se destacan en la historia (nacimiento, muerte, fin del cuerpo).
 const LIFE_EVENTS := ["crow_born", "crow_died", "animal_born", "animal_died", "remains_gone"]
@@ -56,6 +56,8 @@ static func describe(e: Dictionary, eco: EcosystemState) -> String:
 			return "Nació %s." % e.get("name", "un cuervo")
 		"crow_died", "animal_died":
 			return "Murió de %s a los %s." % [need_name(e.cause), age_text(int(e.age_ticks))]
+		"player_spawned":
+			return "Lo soltaste en el mundo."
 		"remains_gone":
 			return "Su cuerpo terminó de descomponerse."
 		"source_discovered":
