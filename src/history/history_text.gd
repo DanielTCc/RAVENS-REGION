@@ -3,7 +3,7 @@ extends RefCounted
 ## Traduce los eventos de la simulación a frases en español para la historia
 ## de cada cuervo o animal. Es solo presentación: no cambia el estado del mundo.
 
-const NEED_NAMES := {"hunger": "hambre", "thirst": "sed", "energy": "agotamiento"}
+const NEED_NAMES := {"hunger": "hambre", "thirst": "sed", "energy": "agotamiento", "lightning": "un rayo"}
 const KIND_NAMES := {"hunger": "comida", "thirst": "agua", "energy": "descanso"}
 const INTENT_NAMES := {
 	"seek_hunger": "buscar comida",

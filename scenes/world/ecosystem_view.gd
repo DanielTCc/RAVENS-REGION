@@ -86,6 +86,10 @@ var selected_source: ResourceSource
 ## Vista previa de la herramienta: celda bajo el cursor y si es válida.
 var preview_pos := Vector2.INF
 var preview_ok := false
+## Rayos que se están dibujando: {"pos", "ms", "seed"} (solo vista).
+var _strikes: Array[Dictionary] = []
+const STRIKE_MS := 450
+const SCORCH_MS := 4000
 
 
 func _ready() -> void:
@@ -111,6 +115,10 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	queue_redraw()  # interpolación y animación cada frame
+	if not _strikes.is_empty():
+		var now := Time.get_ticks_msec()
+		_strikes = _strikes.filter(func(s): return now - int(s.ms) < SCORCH_MS)
+		_refresh_light()
 
 
 static func _load_optional(path: String) -> Texture2D:
@@ -213,6 +221,17 @@ func spawn_crow(pos: Vector2) -> bool:
 	return true
 
 
+## El jugador lanza un rayo en [param pos]. Mata a los que estén justo ahí;
+## selecciona al primero para que se vea en la ficha. Devuelve cuántos mató.
+func strike(pos: Vector2) -> int:
+	var killed := ecosystem.strike_lightning(pos)
+	_strikes.append({"pos": pos, "ms": Time.get_ticks_msec(), "seed": ecosystem.events.size()})
+	if not killed.is_empty():
+		selected_crow = killed[0]
+	_refresh()
+	return killed.size()
+
+
 ## Contenido para guardar la partida en este instante.
 func capture_save() -> Dictionary:
 	return SaveGame.capture(ecosystem, Simulation.get_state(), setup.resource_path)
@@ -238,12 +257,10 @@ func _refresh() -> void:
 	queue_redraw()
 	var tick := Simulation.get_tick()
 	_terrain.modulate = SEASON_TINTS[SimTime.season(tick)]
-	var light := Color.WHITE.lerp(NIGHT_COLOR, _darkness(tick))
 	if ecosystem.climate != null:
-		light *= WEATHER_LIGHT.get(ecosystem.climate.weather, Color.WHITE)
 		_weather_layer.weather = ecosystem.climate.weather
 	_weather_layer.season = SimTime.season(tick)
-	_daylight.color = light
+	_refresh_light()
 	if selected_crow != null and selected_crow.remains_gone:
 		selected_crow = null
 	for crow in ecosystem.organisms():
@@ -298,6 +315,19 @@ func _draw_layer(o: CrowState) -> int:
 	if not (o is AnimalState) and (o.action == CrowState.Action.MOVING or o.action == CrowState.Action.EXPLORING):
 		return 2
 	return 1
+
+
+## Luz del día, del clima y del destello de un rayo reciente.
+func _refresh_light() -> void:
+	var tick := Simulation.get_tick()
+	var light := Color.WHITE.lerp(NIGHT_COLOR, _darkness(tick))
+	if ecosystem.climate != null:
+		light *= WEATHER_LIGHT.get(ecosystem.climate.weather, Color.WHITE)
+	if not _strikes.is_empty():
+		var age := Time.get_ticks_msec() - int(_strikes[-1].ms)
+		if age < 160:
+			light = light.lerp(Color(1.6, 1.6, 1.8), 1.0 - age / 160.0)
+	_daylight.color = light
 
 
 ## Qué está haciendo, en palabras de su especie.
@@ -359,6 +389,7 @@ func _draw() -> void:
 	if selected_crow != null:
 		var lift := PERCH_LIFT if selected_crow.is_perched(ecosystem) else Vector2.ZERO
 		_draw_selection(draw_position(selected_crow) + Vector2(0, -6) + lift)
+	_draw_strikes()
 	if selected_source != null and ecosystem.sources.has(selected_source):
 		_draw_selection(selected_source.position)
 	if preview_pos != Vector2.INF:
@@ -566,3 +597,31 @@ func _draw_placeholder_corpse(at: Vector2, r: float, base: Color, stage: int, fa
 		var t := Time.get_ticks_msec() / 200.0
 		for i in 3:
 			draw_rect(Rect2(at + Vector2(cos(t + i * 2.1) * rr, -rr - 2 + sin(t * 1.3 + i) * 2), Vector2(1, 1)), Color(0.1, 0.1, 0.1, fade))
+
+
+## Rayo: zigzag desde el cielo hasta el punto, resplandor y quemadura que se borra.
+func _draw_strikes() -> void:
+	var now := Time.get_ticks_msec()
+	for s in _strikes:
+		var age := now - int(s.ms)
+		var p: Vector2 = s.pos
+		var burn := 1.0 - float(age) / SCORCH_MS
+		draw_circle(p, 5.0, Color(0.12, 0.1, 0.08, 0.55 * burn))
+		if age >= STRIKE_MS:
+			continue
+		var t := 1.0 - float(age) / STRIKE_MS
+		var rng := RandomNumberGenerator.new()
+		@warning_ignore("integer_division")
+		rng.seed = int(s.seed) * 7919 + (age / 70)  # titila
+		var pts := PackedVector2Array()
+		var top := p + Vector2(rng.randf_range(-30, 30), -260)
+		var steps := 12
+		for i in steps + 1:
+			var k := float(i) / steps
+			var q := top.lerp(p, k)
+			if i > 0 and i < steps:
+				q.x += rng.randf_range(-9, 9)
+			pts.append(q)
+		draw_polyline(pts, Color(0.75, 0.8, 1.0, 0.5 * t), 5.0)
+		draw_polyline(pts, Color(1, 1, 1, t), 2.0)
+		draw_circle(p, 10.0 * t, Color(1, 1, 0.85, 0.6 * t))

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SoundCue" format=3]
+
+[ext_resource type="Script" path="res://src/audio/sound_cue.gd" id="1_npp8e"]
+
+[resource]
+script = ExtResource("1_npp8e")
+id = &"cow_death"
+folder = "res://assets/audio/sfx/animals/cow"
+prefix = "death"
+volume_db = -6.0
+pitch_min = 0.92
+pitch_max = 1.08
+priority = 2
+important = true
+max_instances = 2
+cooldown = 0.5

@@ -3,7 +3,7 @@ extends Node2D
 ## del jugador (estilo "caja de arena"). La simulación vive en EcosystemView;
 ## aquí solo se traduce la entrada (mouse, teclado o táctil) a órdenes.
 
-enum Tool { INSPECT, BUSH, WATER, ERASE, CROW }
+enum Tool { INSPECT, BUSH, WATER, ERASE, CROW, LIGHTNING }
 
 ## Velocidades disponibles (0 = pausa). Teclas 1..6 o los botones.
 const SPEEDS := [0.0, 1.0, 2.0, 5.0, 20.0, 50.0]
@@ -14,6 +14,7 @@ const TOOL_LABELS := {
 	Tool.WATER: "Agua",
 	Tool.ERASE: "Borrar",
 	Tool.CROW: "Criaturas",
+	Tool.LIGHTNING: "Rayo",
 }
 const TOOL_HINTS := {
 	Tool.INSPECT: "Toca un cuervo, un animal o una fuente para ver su estado. Arrastra para mover la cámara.",
@@ -21,10 +22,14 @@ const TOOL_HINTS := {
 	Tool.WATER: "Toca una celda libre para crear una charca.",
 	Tool.ERASE: "Toca una fuente para quitarla.",
 	Tool.CROW: "Elige una criatura y toca el mapa para soltarla.",
+	Tool.LIGHTNING: "Toca un animal o un cuervo para fulminarlo con un rayo del cielo.",
 }
 const PauseMenu := preload("res://scenes/ui/pause_menu.gd")
 const TITLE_SCENE := "res://scenes/menu/title_screen.tscn"
 const HistoryPanel := preload("res://scenes/ui/history_panel.gd")
+const InspectPanel := preload("res://scenes/ui/inspect_panel.gd")
+## Índice del ícono de la ficha en hud_icons.png.
+const HUD_ICON_SHEET := 4
 const MAX_ZOOM := 4.0
 const DRAG_THRESHOLD := 4.0
 
@@ -58,6 +63,8 @@ var _climate_icons: HBoxContainer
 var _season_rect: TextureRect
 var _weather_rect: TextureRect
 var _history: PanelContainer
+## Ficha del organismo seleccionado (estadísticas y lo que sabe).
+var _sheet: PanelContainer
 var _pause_menu: Control
 var _follow_btn: Button
 var _speed_before_menu := 1
@@ -148,7 +155,7 @@ func _build_ui() -> void:
 	_hud.add_child(_tool_box)
 	var tool_group := ButtonGroup.new()
 	for t in TOOL_LABELS:
-		var b := _make_button(TOOL_LABELS[t], tool_group, _icon(_tool_icons, t))
+		var b := _make_button(TOOL_LABELS[t], tool_group, _atlas_icon(_tool_icons, t))
 		b.tooltip_text = TOOL_LABELS[t]
 		b.pressed.connect(_set_tool.bind(t))
 		_tool_box.add_child(b)
@@ -165,6 +172,11 @@ func _build_ui() -> void:
 	hist_btn.tooltip_text = "Historia del cuervo (H)"
 	hist_btn.pressed.connect(toggle_history)
 	_tool_box.add_child(hist_btn)
+	var sheet_btn := _make_button("Ficha", null, _atlas_icon(_hud_icons, HUD_ICON_SHEET))
+	sheet_btn.toggle_mode = false
+	sheet_btn.tooltip_text = "Ficha: estadísticas y lo que sabe (I)"
+	sheet_btn.pressed.connect(toggle_sheet)
+	_tool_box.add_child(sheet_btn)
 
 	_history = HistoryPanel.new()
 	_history.theme = _theme
@@ -172,6 +184,13 @@ func _build_ui() -> void:
 	_history.hide()
 	_history.set_close_icon(_icon(_hud_icons, 3))
 	_hud.add_child(_history)
+
+	_sheet = InspectPanel.new()
+	_sheet.theme = _theme
+	_sheet.view = _view
+	_sheet.hide()
+	_sheet.set_close_icon(_icon(_hud_icons, 3))
+	_hud.add_child(_sheet)
 
 	_pause_menu = PauseMenu.new()
 	_pause_menu.hide()
@@ -218,6 +237,8 @@ func _layout() -> void:
 	var hist_top := label_h + 14
 	_history.position = Vector2(4, hist_top)
 	_history.size = Vector2(minf(320, _tool_box.position.x - 12), vs.y - hist_top - 44)
+	_sheet.position = _history.position
+	_sheet.size = _history.size
 	_place_status()
 	_update_zoom_limits()
 	_clamp_camera()
@@ -282,15 +303,44 @@ func load_from_slot(slot: int) -> void:
 		return
 	Audio.play_ui(&"ui_load")
 	_history.hide()
+	_sheet.hide()
 	Simulation.load_game(r.data)
 	_speed_before_menu = 0
 	close_pause_menu()
+
+
+## Ícono [param index] de una tira, o null si la tira todavía no lo tiene
+## (el botón muestra texto mientras tanto).
+static func _atlas_icon(atlas: Texture2D, index: int) -> Texture2D:
+	if atlas == null or (index + 1) * UiTheme.ICON_SIZE > atlas.get_width():
+		return null
+	return _icon(atlas, index)
+
+
+func _selected_or_first() -> CrowState:
+	var crow: CrowState = _view.selected_crow
+	if crow == null:
+		var living: Array[CrowState] = _view.ecosystem.living_crows()
+		crow = living[0] if not living.is_empty() else (_view.ecosystem.crows[0] if not _view.ecosystem.crows.is_empty() else null)
+		_view.selected_crow = crow
+	return crow
+
+
+func toggle_sheet() -> void:
+	if _sheet.visible:
+		_sheet.hide()
+		return
+	var o := _selected_or_first()
+	if o != null:
+		_history.hide()
+		_sheet.show_for(o)
 
 
 func toggle_history() -> void:
 	if _history.visible:
 		_history.hide()
 		return
+	_sheet.hide()
 	var crow: CrowState = _view.selected_crow
 	if crow == null:
 		var living: Array[CrowState] = _view.ecosystem.living_crows()
@@ -443,6 +493,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			follow_selected = not follow_selected
 		elif event.keycode == KEY_H:
 			toggle_history()
+		elif event.keycode == KEY_I:
+			toggle_sheet()
 		return
 	if event is InputEventMouseButton:
 		_on_mouse_button(event)
@@ -515,6 +567,9 @@ func _apply_tool(pos: Vector2) -> void:
 				follow_selected = true
 				if _history.visible:
 					_history.show_for(_view.selected_crow)
+				else:
+					_history.hide()
+					_sheet.show_for(_view.selected_crow)
 		Tool.BUSH:
 			_tool_feedback(_view.place_source(_view.setup.food_def, pos))
 		Tool.WATER:
@@ -523,6 +578,8 @@ func _apply_tool(pos: Vector2) -> void:
 			_tool_feedback(_view.erase_at(pos))
 		Tool.CROW:
 			_tool_feedback(_spawn_selected(pos))
+		Tool.LIGHTNING:
+			_view.strike(pos)
 	_update_preview(pos)
 
 
@@ -554,7 +611,10 @@ func _update_preview(pos: Vector2) -> void:
 	var eco: EcosystemState = _view.ecosystem
 	var p := eco.snap_to_cell(pos)
 	_view.preview_pos = p
-	if tool == Tool.CROW:
+	if tool == Tool.LIGHTNING:
+		_view.preview_pos = pos
+		_view.preview_ok = _view.ecosystem.organism_at(pos, EcosystemState.LIGHTNING_RADIUS) != null
+	elif tool == Tool.CROW:
 		_view.preview_ok = _view.can_spawn(_spawn_def(), p)
 	else:
 		_view.preview_ok = eco.can_place_source(p)
@@ -624,6 +684,8 @@ func _clamp_camera() -> void:
 func _on_ticked(tick: int) -> void:
 	if _history != null:
 		_history.refresh()
+	if _sheet != null:
+		_sheet.refresh()
 	var climate_line := ""
 	var eco: EcosystemState = _view.ecosystem
 	if eco != null and eco.climate != null:

@@ -1,0 +1,50 @@
+[gd_resource type="Resource" script_class="SoundBank" format=3]
+
+[ext_resource type="Script" path="res://src/audio/sound_cue.gd" id="1_0jt4p"]
+[ext_resource type="Script" path="res://src/audio/sound_rule.gd" id="2_ms034"]
+[ext_resource type="Resource" path="res://data/audio/cues/sheep_death.tres" id="3_kt8ml"]
+[ext_resource type="Resource" path="res://data/audio/cues/sheep_call.tres" id="4_126hl"]
+[ext_resource type="Script" path="res://src/audio/sound_bank.gd" id="5_4ehfs"]
+[ext_resource type="Script" path="res://src/audio/state_sound.gd" id="6_vprgw"]
+[ext_resource type="Resource" path="res://data/audio/cues/sheep_eat.tres" id="7_v8ug6"]
+
+[sub_resource type="Resource" id="Resource_0dah6"]
+script = ExtResource("2_ms034")
+event_type = &"animal_died"
+cue = ExtResource("3_kt8ml")
+
+[sub_resource type="Resource" id="Resource_f2ha2"]
+script = ExtResource("2_ms034")
+event_type = &"animal_born"
+cue = ExtResource("4_126hl")
+
+[sub_resource type="Resource" id="Resource_xt4pk"]
+script = ExtResource("2_ms034")
+event_type = &"player_spawned"
+cue = ExtResource("4_126hl")
+
+[sub_resource type="Resource" id="Resource_owkbw"]
+script = ExtResource("6_vprgw")
+action = 2
+need = &"hunger"
+cue = ExtResource("7_v8ug6")
+interval_min = 1.2
+interval_max = 2.4
+
+[sub_resource type="Resource" id="Resource_etglw"]
+script = ExtResource("6_vprgw")
+cue = ExtResource("4_126hl")
+interval_min = 14.0
+interval_max = 35.0
+
+[sub_resource type="Resource" id="Resource_cqig0"]
+script = ExtResource("6_vprgw")
+action = 1
+cue = ExtResource("4_126hl")
+interval_min = 21.0
+interval_max = 42.0
+
+[resource]
+script = ExtResource("5_4ehfs")
+rules = Array[ExtResource("2_ms034")]([SubResource("Resource_0dah6"), SubResource("Resource_f2ha2"), SubResource("Resource_xt4pk")])
+states = Array[ExtResource("6_vprgw")]([SubResource("Resource_owkbw"), SubResource("Resource_etglw"), SubResource("Resource_cqig0")])
