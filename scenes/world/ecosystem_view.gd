@@ -75,6 +75,12 @@ const WEATHER_LIGHT := {&"cloudy": Color(0.88, 0.88, 0.92), &"rain": Color(0.78,
 const ANIM_MS_PER_FRAME := 160
 ## Marcadores de 16x16: selección, celda válida, celda inválida, recuerdo.
 const MARKERS := "res://assets/sprites/ui/markers.png"
+## Objetos sueltos: cuadros de 8x8 (nuez, ramita, escondite, nuez en el
+## pico, ramita en el pico). El ancla es el centro del cuadro.
+const ITEMS_SHEET := "res://assets/sprites/props/items.png"
+const ITEM_FRAME := Vector2(8, 8)
+const ITEM_FRAMES := {&"nut": 0, &"twig": 1, &"cache": 2}
+const ITEM_CARRY_FRAMES := {&"nut": 3, &"twig": 4}
 enum Marker { SELECT, VALID, INVALID, MEMORY }
 
 @export var setup: EcosystemSetup = preload("res://data/worlds/prototype.tres")
@@ -98,6 +104,7 @@ var _tree_single: Texture2D
 var _tree_shadow: Texture2D
 var _weather_layer: Node2D
 var _markers: Texture2D
+var _items_tex: Texture2D
 var _facing := {}  # crow id -> 1 (derecha) / -1 (izquierda)
 var _last_pos := {}
 ## Posición de cada cuervo antes del último tick, para interpolar el dibujo.
@@ -131,6 +138,7 @@ func _ready() -> void:
 	_weather_layer = WeatherLayer.new()
 	fx.add_child(_weather_layer)
 	_markers = _load_optional(MARKERS)
+	_items_tex = _load_optional(ITEMS_SHEET)
 	_terrain = TerrainLayer.new()
 	_terrain.show_behind_parent = true
 	add_child(_terrain)
@@ -606,6 +614,10 @@ func _draw_source(source: ResourceSource) -> void:
 ## Nuez (bolita marrón), ramita (palito) o escondite (tierra removida).
 func _draw_item(kind: StringName, pos: Vector2) -> void:
 	var p := pos.round()
+	if _items_tex != null and ITEM_FRAMES.has(kind):
+		draw_texture_rect_region(_items_tex, Rect2(p - ITEM_FRAME * 0.5, ITEM_FRAME),
+				Rect2(Vector2(ITEM_FRAMES[kind], 0) * ITEM_FRAME, ITEM_FRAME))
+		return
 	match kind:
 		WorldItem.NUT:
 			_draw_ellipse(p, Vector2(2.0, 1.6), NUT_SHADE)
@@ -616,6 +628,17 @@ func _draw_item(kind: StringName, pos: Vector2) -> void:
 		WorldItem.CACHE:
 			_draw_ellipse(p, Vector2(3.0, 1.5), Color(CACHE_COLOR, 0.6))
 			draw_rect(Rect2(p + Vector2(-1, -1), Vector2(1, 1)), Color(CACHE_COLOR.darkened(0.3), 0.7))
+
+
+## Lo que lleva en el pico, mirando hacia donde mira el cuervo.
+func _draw_carried(kind: StringName, pos: Vector2, facing: float) -> void:
+	if _items_tex == null or not ITEM_CARRY_FRAMES.has(kind):
+		_draw_item(kind, pos)
+		return
+	draw_set_transform(pos, 0.0, Vector2(facing, 1.0))
+	draw_texture_rect_region(_items_tex, Rect2(-ITEM_FRAME * 0.5, ITEM_FRAME),
+			Rect2(Vector2(ITEM_CARRY_FRAMES[kind], 0) * ITEM_FRAME, ITEM_FRAME))
+	draw_set_transform(Vector2.ZERO)
 
 
 func _draw_debug() -> void:
@@ -671,7 +694,9 @@ func _draw_crow(crow: CrowState) -> void:
 	draw_texture_rect_region(_crow_tex, Rect2(-CROW_ANCHOR, CROW_FRAME), src)
 	draw_set_transform(Vector2.ZERO)
 	if crow.carrying != &"":
-		_draw_item(crow.carrying, at.round() + Vector2(6.0 * facing, -9.0))
+		# En la punta del pico (más abajo cuando picotea o manipula algo).
+		var beak := Vector2(9.0, -8.0) if row_info[0] == 3 else Vector2(8.0, -12.0)
+		_draw_carried(crow.carrying, at.round() + Vector2(beak.x * facing, beak.y), facing)
 
 
 ## Etapa del cadáver (0 fresco, 1 hinchado, 2 restos, 3 huesos).
