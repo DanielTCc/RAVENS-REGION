@@ -143,6 +143,34 @@ El cuervo ya no conoce el mundo: cada tick sigue el ciclo
 
 Balance: ver "Estaciones y clima".
 
+## Objetos del mundo y aprendizaje por experiencia
+
+- **Objetos sueltos** (`WorldItem`, en `EcosystemState.items`): nueces, ramitas y escondites.
+  Cada hora los robles (especie 0) sueltan nueces según la estación (`NUT_DROP_CHANCE`, sobre
+  todo en otoño) y cualquier árbol alguna ramita; el azar sale de la semilla, el tick y la celda
+  (`_roll`), así un mundo cargado sigue igual. Las nueces se pudren a los 6 días, las ramitas a
+  los 10 y los escondites se echan a perder a los 14. La corteza de cada árbol tiene larvas
+  (`bark_grubs`) que se gastan y vuelven en un día.
+- **Conductas** (`CrowInteractions`, elegidas por el decisor del cuervo):
+  `forage_nuts` consigue una nuez (del suelo, de un escondite propio o de uno ajeno que vio
+  enterrar, o yendo a un roble recordado) y la abre: picoteando, soltándola desde lo alto donde
+  está (la probabilidad depende del terreno) o llevándola a una roca. `probe_bark` saca larvas
+  con el pico o con una ramita (la levanta del suelo o la arranca del árbol y la sigue llevando).
+  `cache_food` entierra una nuez en tierra blanda; los otros cuervos que lo ven recuerdan dónde.
+- **Aprendizaje** (`CrowKnowledge`): cada técnica guarda intentos, aciertos y un valor aprendido
+  (promedio móvil de `1 / (1 + ticks / patience_ticks)` si salió bien, 0 si no). Para elegir,
+  compara valores con un bono de curiosidad por lo poco probado, así primero prueba y después
+  se queda con lo que rinde en su territorio. Una técnica se da por aprendida (evento
+  `technique_learned`) tras unos intentos, si es la mejor de su grupo y salió bien al menos la
+  mitad de las veces. Esconder a la vista (`cache_watched`) o a escondidas (`cache_alone`)
+  también se aprende: si le roban, desconfía y busca dónde no lo vean.
+- **Decisor**: entradas `nuts_known`, `bark_known`, `skill` (lo mejor que aprendió de un grupo),
+  `cache_drive` y `carrying` en `CrowContext`; acciones en `data/ai/crow_brain.tres`.
+  Parámetros en `InteractionsDef` (`CrowDef.interactions`; los animales no lo usan).
+- Todo se guarda: objetos, larvas, lo aprendido, lo que lleva en el pico y la tarea en curso.
+- Sprites: `assets/sprites/props/items.png`, cuadros de 8x8 con la paleta del juego (nuez,
+  ramita, escondite, nuez en el pico, ramita en el pico). Si falta, se dibujan con primitivas.
+
 ## Otros animales: vacas, caballos, ovejas y gallinas
 
 Viven con el mismo ciclo que el cuervo (necesidades, percepción, memoria, decisor por utilidad,
@@ -276,6 +304,7 @@ godot --headless --path . -s res://tests/test_persistence.gd
 godot --headless --path . -s res://tests/test_layout.gd
 godot --headless --path . -s res://tests/test_audio.gd
 godot --headless --path . -s res://tests/test_animals.gd
+godot --headless --path . -s res://tests/test_crow_interactions.gd
 ```
 
 Revisión de todos los scripts (errores y, con `tools/lint_override.cfg` copiado como `override.cfg`,

@@ -160,7 +160,7 @@ func _test_behavior_comes_from_data() -> void:
 		crow.needs.change(id, 100.0)
 	eco.step(NOON)
 	_check(crow.intent != &"explore", "sin la acción explore en los datos, no explora (%s)" % crow.intent)
-	_check(CROW_DEF.brain.actions.size() == 6, "los datos originales no se tocaron")
+	_check(CROW_DEF.brain.actions.size() == 9, "los datos originales no se tocaron")
 
 
 func _test_survives_a_week_in_prototype() -> void:
