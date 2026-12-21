@@ -8,7 +8,8 @@ extends RefCounted
 ## fuente que ya se vació), quedarse sin recursos y morir para siempre.
 
 ## Actividad física visible (para la vista y el registro).
-enum Action { IDLE, MOVING, CONSUMING, RESTING, DEAD, EXPLORING }
+## HANDLING: usa algo con el pico (abre una nuez, saca larvas, entierra).
+enum Action { IDLE, MOVING, CONSUMING, RESTING, DEAD, EXPLORING, HANDLING }
 ## Resultado de ejecutar un tick de conducta.
 enum Status { RUNNING, DONE, FAILED }
 
@@ -24,6 +25,23 @@ var name: String = ""
 var def: CrowDef
 var needs: NeedsState
 var memory: SpatialMemory
+## Lo aprendido usando objetos del mundo y los lugares que le sirven.
+var knowledge: CrowKnowledge
+## Lo que lleva en el pico: &"" nada, &"nut" una nuez, &"twig" una ramita.
+var carrying: StringName = &""
+## Tarea en curso de una conducta de interacción (ver CrowInteractions).
+var task_phase: StringName = &""
+var task_method: StringName = &""
+var task_target: Vector2 = Vector2.INF
+var task_item: int = -1
+var task_tree: Vector2i = Vector2i(-1, -1)
+var task_ticks: int = 0
+var task_since: int = 0
+var task_attempts: int = 0
+var task_gain: float = 0.0
+## Objetos sueltos a la vista y árboles del último repaso (no se persisten).
+var perceived_items: Array[WorldItem] = []
+var seen_trees: Array[Vector2i] = []
 ## Flujo aleatorio propio (decisiones, exploración). Determinista por semilla.
 var rng := RandomNumberGenerator.new()
 var position: Vector2 = Vector2.ZERO
@@ -61,7 +79,11 @@ var last_scores: Dictionary = {}
 
 ## Estadísticas de vida (para la historia). Claves: meals, drinks,
 ## discovered, found_empty, distance, decisions.
-var stats := {"meals": 0, "drinks": 0, "discovered": 0, "found_empty": 0, "distance": 0.0, "decisions": 0}
+## Con objetos: nuts_opened, nuts_failed, grubs, tools_made, cached,
+## caches_retrieved, caches_lost, caches_stolen (robados a otros).
+var stats := {"meals": 0, "drinks": 0, "discovered": 0, "found_empty": 0, "distance": 0.0, "decisions": 0,
+		"nuts_opened": 0, "nuts_failed": 0, "grubs": 0, "tools_made": 0, "cached": 0,
+		"caches_retrieved": 0, "caches_lost": 0, "caches_stolen": 0}
 ## Lo consumido en la comida o bebida en curso y de qué fuente.
 var _session_gain := 0.0
 var _session_source := -1
@@ -87,6 +109,7 @@ func _init(crow_id: int = 0, crow_def: CrowDef = null, pos: Vector2 = Vector2.ZE
 	position = pos
 	needs = NeedsState.new(def.needs if def else [])
 	memory = SpatialMemory.new(def.memory if def else null)
+	knowledge = CrowKnowledge.new(def.interactions if def else null)
 
 
 ## Avanza un tick. `world` es un EcosystemState. Devuelve false si está muerto.
@@ -131,6 +154,7 @@ func perceive(world, tick_index: int) -> void:
 			"x": e.position.x, "y": e.position.y})
 	for source_id in memory.forget(tick_index):
 		world.log_event(&"source_forgotten", {"crow": id, "source": source_id})
+	CrowInteractions.perceive(self, world, tick_index)
 
 
 ## Lo que le sirve de lo percibido. El cuervo usa todas las fuentes; otras
@@ -188,6 +212,9 @@ func _start_intent(world, intent_id: StringName, behavior_id: StringName, param:
 	behavior = behavior_id
 	behavior_param = param
 	goal_need = param if behavior_id == BEHAVIOR_SEEK or behavior_id == BEHAVIOR_REST else &""
+	if CrowInteractions.BEHAVIORS.has(behavior_id) and param != &"":
+		goal_need = param
+	_reset_task()
 	target_source_id = -1
 	explore_target = Vector2.INF
 	intent_since = tick_index
@@ -224,8 +251,21 @@ func _end_intent() -> void:
 	goal_need = &""
 	target_source_id = -1
 	explore_target = Vector2.INF
+	_reset_task()
 	_clear_rest_spot()
 	clear_path()
+
+
+## Deja la tarea de interacción a medias (lo que lleva en el pico lo conserva).
+func _reset_task() -> void:
+	task_phase = &""
+	task_method = &""
+	task_target = Vector2.INF
+	task_item = -1
+	task_tree = Vector2i(-1, -1)
+	task_ticks = 0
+	task_attempts = 0
+	task_gain = 0.0
 
 
 func _clear_rest_spot() -> void:
@@ -253,6 +293,8 @@ func _run_behavior(world, tick_index: int) -> Status:
 			return Status.RUNNING
 		BEHAVIOR_EXPLORE:
 			return _explore(world, tick_index)
+		CrowInteractions.BEHAVIOR_NUTS, CrowInteractions.BEHAVIOR_PROBE, CrowInteractions.BEHAVIOR_CACHE:
+			return CrowInteractions.run(self, world, tick_index) as Status
 		BEHAVIOR_IDLE, &"":
 			action = Action.IDLE
 			# Las especies que deciden cada varios ticks se quedan quietas hasta
@@ -452,6 +494,7 @@ func clear_path() -> void:
 
 func _die(world, cause: StringName, tick_index: int) -> void:
 	_end_meal(world)
+	CrowInteractions.drop_carried(self, world)
 	alive = false
 	action = Action.DEAD
 	death_cause = cause
@@ -517,6 +560,9 @@ func to_dict() -> Dictionary:
 		"rest_fallback": _rest_fallback,
 		"needs": needs.to_dict(),
 		"memory": memory.to_dict(),
+		"knowledge": knowledge.to_dict(),
+		"carrying": String(carrying),
+		"task": _task_to_dict(),
 		"stats": stats.duplicate(),
 		# Camino y comida en curso: sin ellos, un mundo cargado no seguiría
 		# exactamente igual que el original.
@@ -554,6 +600,9 @@ func load_dict(data: Dictionary) -> void:
 	_rest_fallback = bool(data.get("rest_fallback", false))
 	needs.load_dict(data.get("needs", {}))
 	memory.load_dict(data.get("memory", {}))
+	knowledge.load_dict(data.get("knowledge", {}))
+	carrying = StringName(data.get("carrying", ""))
+	_task_from_dict(data.get("task", {}))
 	var st: Dictionary = data.get("stats", {})
 	for k in stats:
 		if st.has(k):
@@ -574,6 +623,35 @@ func load_dict(data: Dictionary) -> void:
 	_session_gain = float(session.get("gain", 0.0))
 	_session_source = int(session.get("source", -1))
 	_session_need = StringName(session.get("need", ""))
+
+
+func _task_to_dict() -> Dictionary:
+	@warning_ignore("incompatible_ternary")
+	return {
+		"phase": String(task_phase), "method": String(task_method),
+		"target": [task_target.x, task_target.y] if task_target != Vector2.INF else null,
+		"item": task_item, "tree": [task_tree.x, task_tree.y], "ticks": task_ticks,
+		"since": task_since, "attempts": task_attempts, "gain": task_gain,
+		"seen_trees": seen_trees.map(func(c): return [c.x, c.y]),
+	}
+
+
+func _task_from_dict(t: Dictionary) -> void:
+	_reset_task()
+	task_phase = StringName(t.get("phase", ""))
+	task_method = StringName(t.get("method", ""))
+	var tt = t.get("target")
+	task_target = Vector2(float(tt[0]), float(tt[1])) if tt is Array and tt.size() == 2 else Vector2.INF
+	task_item = int(t.get("item", -1))
+	var tree_cell = t.get("tree", [-1, -1])
+	task_tree = Vector2i(int(tree_cell[0]), int(tree_cell[1])) if tree_cell is Array and tree_cell.size() == 2 else Vector2i(-1, -1)
+	task_ticks = int(t.get("ticks", 0))
+	task_since = int(t.get("since", 0))
+	task_attempts = int(t.get("attempts", 0))
+	task_gain = float(t.get("gain", 0.0))
+	seen_trees.clear()
+	for c in t.get("seen_trees", []):
+		seen_trees.append(Vector2i(int(c[0]), int(c[1])))
 
 
 func _path_to_array() -> Array:

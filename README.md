@@ -42,6 +42,11 @@ confirmar la instalación. Se instala encima de la anterior y las partidas se co
   del rebaño y las gallinas picotean cerca de su gallinero y duermen en un árbol. Nadie
   duerme en el agua, y cuando un animal muere su cuerpo se va descomponiendo hasta quedar
   en huesos.
+- **Verlo aprender a usar el mundo.** En otoño los robles sueltan nueces: el cuervo las
+  abre a picotazos, soltándolas desde lo alto o llevándolas a una roca, y con la experiencia
+  se queda con lo que mejor le funciona. Saca larvas de la corteza con el pico o con una
+  ramita que arranca y guarda, y esconde nueces para después. Si otro cuervo lo ve
+  enterrarlas puede robárselas, y el dueño aprende a esconderlas a escondidas.
 - **Leer su historia.** El botón del libro muestra todo lo que le pasó: qué comió, qué
   descubrió, dónde durmió.
 - **Controlar el tiempo.** Pausa o acelera el tiempo hasta x50 para ver pasar estaciones enteras.

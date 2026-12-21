@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://src/organisms/memory/memory_def.gd" id="4_memory"]
 [ext_resource type="Resource" path="res://data/ai/crow_brain.tres" id="5_brain"]
 [ext_resource type="Resource" path="res://data/audio/crow_sounds.tres" id="6_sounds"]
+[ext_resource type="Script" path="res://src/organisms/interactions/interactions_def.gd" id="7_interactions"]
 
 [sub_resource type="Resource" id="need_hunger"]
 script = ExtResource("2_need")
@@ -52,12 +53,16 @@ region_half_life_ticks = 2880.0
 exploration_samples = 12
 exploration_distance_scale = 160.0
 
+[sub_resource type="Resource" id="interactions"]
+script = ExtResource("7_interactions")
+
 [resource]
 script = ExtResource("1_crow")
 species_id = &"crow"
 needs = Array[ExtResource("2_need")]([SubResource("need_hunger"), SubResource("need_thirst"), SubResource("need_energy")])
 perception = SubResource("perception")
 memory = SubResource("memory")
+interactions = SubResource("interactions")
 brain = ExtResource("5_brain")
 rest_need = &"energy"
 rest_recovery_per_tick = 0.6
