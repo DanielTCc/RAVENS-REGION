@@ -96,7 +96,32 @@ cue = ExtResource("14_3g3wj")
 interval_min = 12.0
 interval_max = 30.0
 
+[sub_resource type="Resource" id="rule_nut_opened"]
+script = ExtResource("2_jikbf")
+event_type = &"nut_opened"
+cue = ExtResource("11_pid1s")
+
+[sub_resource type="Resource" id="rule_learned"]
+script = ExtResource("2_jikbf")
+event_type = &"technique_learned"
+cue = ExtResource("14_3g3wj")
+
+[sub_resource type="Resource" id="rule_cache_lost"]
+script = ExtResource("2_jikbf")
+event_type = &"cache_lost"
+cue = ExtResource("4_vm7u3")
+
+[sub_resource type="Resource" id="rule_cached"]
+script = ExtResource("2_jikbf")
+event_type = &"food_cached"
+cue = ExtResource("10_fxacl")
+
+[sub_resource type="Resource" id="rule_pilfered"]
+script = ExtResource("2_jikbf")
+event_type = &"cache_pilfered"
+cue = ExtResource("3_ts23b")
+
 [resource]
 script = ExtResource("7_s5il4")
-rules = Array[ExtResource("2_jikbf")]([SubResource("Resource_eiobp"), SubResource("Resource_343c7"), SubResource("Resource_xfeh4"), SubResource("Resource_w30v3")])
+rules = Array[ExtResource("2_jikbf")]([SubResource("Resource_eiobp"), SubResource("Resource_343c7"), SubResource("Resource_xfeh4"), SubResource("Resource_w30v3"), SubResource("rule_nut_opened"), SubResource("rule_learned"), SubResource("rule_cache_lost"), SubResource("rule_cached"), SubResource("rule_pilfered")])
 states = Array[ExtResource("8_o47vn")]([SubResource("Resource_q6qw3"), SubResource("Resource_ev38k"), SubResource("Resource_t5yxr"), SubResource("Resource_oock4"), SubResource("Resource_o4ray"), SubResource("Resource_rdvbn"), SubResource("Resource_lbqoh"), SubResource("Resource_l1wer"), SubResource("Resource_g3dtt")])

@@ -19,6 +19,13 @@ extends RefCounted
 ##   has_known_source param=necesidad 1 si recuerda alguna fuente útil
 ##   unexplored      -                fracción del mapa poco vista
 ##   current_intent  param=acción     1 si es la intención actual
+##   nuts_known      param=own|""     qué tan a mano tiene una nuez (con own
+##                                    cuenta sus escondites y los ajenos vistos)
+##   bark_known      -                1 si ve un árbol que no revisó hace poco
+##   skill           param=grupo      lo que espera rendir con lo mejor que
+##                                    aprendió (open_nut, grubs, cache)
+##   cache_drive     -                ganas de guardar comida para después
+##   carrying        param=objeto     1 si lleva eso en el pico
 ##   constant        -                siempre 1
 
 var crow: CrowState
@@ -76,6 +83,16 @@ func _raw_input(input: StringName, param: StringName) -> float:
 			return 1.0 if crow.intent == param else 0.0
 		&"constant":
 			return 1.0
+		&"nuts_known":
+			return CrowInteractions.nuts_known(crow, world, tick, param == &"own")
+		&"bark_known":
+			return CrowInteractions.bark_known(crow, tick)
+		&"skill":
+			return crow.knowledge.expected(param) if crow.def.interactions != null else 0.0
+		&"cache_drive":
+			return CrowInteractions.cache_drive(crow, tick)
+		&"carrying":
+			return 1.0 if crow.carrying == param else 0.0
 	push_warning("CrowContext: entrada desconocida '%s'" % input)
 	return 0.0
 

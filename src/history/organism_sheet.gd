@@ -87,6 +87,8 @@ static func text(o: CrowState, eco: EcosystemState, action_label: String = "") -
 	if eco.grid != null:
 		var seen := 1.0 - CrowContext.new(o, eco, tick)._compute_unexplored()
 		out.append("Conoce bien el %d %% del mapa." % int(seen * 100.0))
+	if o.def.interactions != null:
+		out.append_array(_learned_lines(o))
 	var spot := "en un árbol" if o.def.sleep_spot == &"tree" else "en tierra firme"
 	out.append("Duerme %s, nunca en el agua." % spot)
 	if o is AnimalState:
@@ -106,3 +108,35 @@ static func text(o: CrowState, eco: EcosystemState, action_label: String = "") -
 		if not ad.graze_terrains.is_empty() and a.alive:
 			out.append("Pasto donde está: %d %%." % int(a.pasture_here(eco) * 100.0))
 	return "\n".join(out)
+
+
+## Lo que aprendió usando objetos: técnicas probadas, escondites y lugares.
+static func _learned_lines(o: CrowState) -> PackedStringArray:
+	var out: PackedStringArray = []
+	var k := o.knowledge
+	out.append("")
+	out.append("[b]Lo que aprendió[/b]")
+	if o.carrying != &"":
+		out.append("Lleva %s en el pico." % ("una nuez" if o.carrying == WorldItem.NUT else "una ramita"))
+	var any := false
+	for group in CrowKnowledge.GROUPS:
+		for id in CrowKnowledge.GROUPS[group]:
+			if k.tries(id) == 0:
+				continue
+			any = true
+			var star := " [color=#e0c070]★ lo domina[/color]" if k.learned.has(id) else ""
+			out.append("  • %s: %d %s, %d %% le salió bien · rinde %d %%%s" % [
+					HistoryText.TECHNIQUE_NAMES.get(String(id), String(id)), k.tries(id),
+					"intento" if k.tries(id) == 1 else "intentos",
+					int(100.0 * k.successes(id) / k.tries(id)), int(k.value(id) * 100.0), star])
+	if not any:
+		out.append("Todavía no probó nada con nueces, ramitas ni escondites.")
+	var own := k.own_caches().size()
+	var spotted := k.spotted_caches().size()
+	if own > 0 or spotted > 0:
+		out.append("Recuerda %d %s propios y %d ajenos." % [own, "escondite" if own == 1 else "escondites", spotted])
+	if k.is_wary():
+		out.append("Desconfía: no esconde comida si otro cuervo lo mira.")
+	if not k.nut_trees.is_empty() or not k.rocks.is_empty():
+		out.append("Conoce %d robles con nueces y %d lugares junto a rocas." % [k.nut_trees.size(), k.rocks.size()])
+	return out

@@ -6,6 +6,9 @@ extends Resource
 @export var needs: Array[NeedDef] = []
 @export var perception: PerceptionDef
 @export var memory: MemoryDef
+## Cómo usa los objetos del mundo y aprende de la experiencia (nueces,
+## ramitas, escondites). null = no los usa (los otros animales).
+@export var interactions: InteractionsDef
 ## Decisor por utilidad. Si es null se usa la regla mínima de necesidades.
 @export var brain: BrainDef
 ## Cada cuántos ticks vuelve a decidir mientras tiene una intención en curso
