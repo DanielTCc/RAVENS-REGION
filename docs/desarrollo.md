@@ -168,6 +168,8 @@ Balance: ver "Estaciones y clima".
   `cache_drive` y `carrying` en `CrowContext`; acciones en `data/ai/crow_brain.tres`.
   Parámetros en `InteractionsDef` (`CrowDef.interactions`; los animales no lo usan).
 - Todo se guarda: objetos, larvas, lo aprendido, lo que lleva en el pico y la tarea en curso.
+- Sprites: `assets/sprites/props/items.png`, cuadros de 8x8 con la paleta del juego (nuez,
+  ramita, escondite, nuez en el pico, ramita en el pico). Si falta, se dibujan con primitivas.
 
 ## Otros animales: vacas, caballos, ovejas y gallinas
 
