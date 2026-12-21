@@ -252,8 +252,100 @@ param = &""
 weight = 0.08
 considerations = Array[ExtResource("2_cons")]([SubResource("cons_11")])
 
+[sub_resource type="Resource" id="skill_curve"]
+script = ExtResource("1_curve")
+type = 0
+m = 0.5
+k = 1.0
+c = 0.0
+b = 0.6
+invert = false
+
+[sub_resource type="Resource" id="cons_nut_hunger"]
+script = ExtResource("2_cons")
+input = &"need_drive"
+param = &"hunger"
+curve = SubResource("urgency")
+label = "hambre"
+
+[sub_resource type="Resource" id="cons_nut_known"]
+script = ExtResource("2_cons")
+input = &"nuts_known"
+param = &"own"
+curve = SubResource("identity")
+label = "sabe dónde hay nueces"
+
+[sub_resource type="Resource" id="cons_nut_skill"]
+script = ExtResource("2_cons")
+input = &"skill"
+param = &"open_nut"
+curve = SubResource("skill_curve")
+label = "sabe abrirlas"
+
+[sub_resource type="Resource" id="cons_day_a"]
+script = ExtResource("2_cons")
+input = &"is_night"
+param = &""
+curve = SubResource("day_only")
+label = "solo de día"
+
+[sub_resource type="Resource" id="act_forage_nuts"]
+script = ExtResource("3_action")
+id = &"forage_nuts"
+behavior = &"forage_nuts"
+param = &"hunger"
+weight = 1.0
+momentum = 1.8
+considerations = Array[ExtResource("2_cons")]([SubResource("cons_nut_hunger"), SubResource("cons_nut_known"), SubResource("cons_nut_skill"), SubResource("cons_day_a")])
+
+[sub_resource type="Resource" id="cons_bark_known"]
+script = ExtResource("2_cons")
+input = &"bark_known"
+param = &""
+curve = SubResource("identity")
+label = "ve árboles"
+
+[sub_resource type="Resource" id="cons_grub_skill"]
+script = ExtResource("2_cons")
+input = &"skill"
+param = &"grubs"
+curve = SubResource("skill_curve")
+label = "sabe sacar larvas"
+
+[sub_resource type="Resource" id="act_probe_bark"]
+script = ExtResource("3_action")
+id = &"probe_bark"
+behavior = &"probe_bark"
+param = &"hunger"
+weight = 0.95
+momentum = 1.8
+considerations = Array[ExtResource("2_cons")]([SubResource("cons_nut_hunger"), SubResource("cons_bark_known"), SubResource("cons_grub_skill"), SubResource("cons_day_a")])
+
+[sub_resource type="Resource" id="cons_cache_drive"]
+script = ExtResource("2_cons")
+input = &"cache_drive"
+param = &""
+curve = SubResource("identity")
+label = "guardar para después"
+
+[sub_resource type="Resource" id="cons_loose_nuts"]
+script = ExtResource("2_cons")
+input = &"nuts_known"
+param = &""
+curve = SubResource("identity")
+label = "hay nueces sueltas"
+
+[sub_resource type="Resource" id="act_cache_food"]
+script = ExtResource("3_action")
+id = &"cache_food"
+behavior = &"cache_food"
+param = &""
+weight = 0.6
+momentum = 2.0
+considerations = Array[ExtResource("2_cons")]([SubResource("cons_cache_drive"), SubResource("cons_loose_nuts"), SubResource("cons_day_a")])
+
 [resource]
 script = ExtResource("4_brain")
-actions = Array[ExtResource("3_action")]([SubResource("act_seek_hunger"), SubResource("act_seek_thirst"), SubResource("act_rest"), SubResource("act_sleep"), SubResource("act_explore"), SubResource("act_idle")])
+actions = Array[ExtResource("3_action")]([SubResource("act_seek_hunger"), SubResource("act_seek_thirst"), SubResource("act_rest"), SubResource("act_sleep"), SubResource("act_explore"), SubResource("act_forage_nuts"), SubResource("act_probe_bark"), SubResource("act_cache_food"), SubResource("act_idle")])
 momentum = 1.3
 noise = 0.01

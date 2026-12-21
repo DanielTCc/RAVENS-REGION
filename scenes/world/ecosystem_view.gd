@@ -10,8 +10,14 @@ const ACTION_LABELS := {
 	CrowState.Action.RESTING: "descansando",
 	CrowState.Action.DEAD: "muerto",
 	CrowState.Action.EXPLORING: "explorando",
+	CrowState.Action.HANDLING: "usando el pico",
 }
 const FOOD_COLOR := Color("4f8a3c")
+## Nueces, ramitas y escondites (dibujados con primitivas).
+const NUT_COLOR := Color("8a5a2b")
+const NUT_SHADE := Color("5a3a1c")
+const TWIG_COLOR := Color("7a5a3a")
+const CACHE_COLOR := Color("4a3a28")
 const WATER_COLOR := Color("3b6fb6")
 const EMPTY_COLOR := Color("6b5b4b")
 const TerrainLayer := preload("res://scenes/world/terrain_layer.gd")
@@ -30,6 +36,7 @@ const CROW_ROWS := {  # Action -> [fila, cuadros]
 	CrowState.Action.MOVING: [2, 4],
 	CrowState.Action.EXPLORING: [2, 4],
 	CrowState.Action.CONSUMING: [3, 4],
+	CrowState.Action.HANDLING: [3, 4],
 	CrowState.Action.RESTING: [4, 2],
 	CrowState.Action.DEAD: [5, 1],
 }
@@ -68,6 +75,12 @@ const WEATHER_LIGHT := {&"cloudy": Color(0.88, 0.88, 0.92), &"rain": Color(0.78,
 const ANIM_MS_PER_FRAME := 160
 ## Marcadores de 16x16: selección, celda válida, celda inválida, recuerdo.
 const MARKERS := "res://assets/sprites/ui/markers.png"
+## Objetos sueltos: cuadros de 8x8 (nuez, ramita, escondite, nuez en el
+## pico, ramita en el pico). El ancla es el centro del cuadro.
+const ITEMS_SHEET := "res://assets/sprites/props/items.png"
+const ITEM_FRAME := Vector2(8, 8)
+const ITEM_FRAMES := {&"nut": 0, &"twig": 1, &"cache": 2}
+const ITEM_CARRY_FRAMES := {&"nut": 3, &"twig": 4}
 enum Marker { SELECT, VALID, INVALID, MEMORY }
 
 @export var setup: EcosystemSetup = preload("res://data/worlds/prototype.tres")
@@ -91,6 +104,7 @@ var _tree_single: Texture2D
 var _tree_shadow: Texture2D
 var _weather_layer: Node2D
 var _markers: Texture2D
+var _items_tex: Texture2D
 var _facing := {}  # crow id -> 1 (derecha) / -1 (izquierda)
 var _last_pos := {}
 ## Posición de cada cuervo antes del último tick, para interpolar el dibujo.
@@ -124,6 +138,7 @@ func _ready() -> void:
 	_weather_layer = WeatherLayer.new()
 	fx.add_child(_weather_layer)
 	_markers = _load_optional(MARKERS)
+	_items_tex = _load_optional(ITEMS_SHEET)
 	_terrain = TerrainLayer.new()
 	_terrain.show_behind_parent = true
 	add_child(_terrain)
@@ -369,6 +384,16 @@ func cell_description(cell: Vector2i) -> String:
 		parts.append("tocón de %s" % WorldGrid.TREE_NAMES[g.stumps[cell]].to_lower())
 	if g.get_terrain(cell).id == &"grass" and ecosystem.grass_at(cell) < 0.99:
 		parts.append("pasto al %d %%" % roundi(ecosystem.grass_at(cell) * 100.0))
+	if g.has_tree(cell) and ecosystem.grubs_at(cell) < 0.99:
+		parts.append("larvas en la corteza al %d %%" % roundi(ecosystem.grubs_at(cell) * 100.0))
+	var here := {}
+	for item in ecosystem.items:
+		if g.world_to_cell(item.position) == cell:
+			here[item.kind] = int(here.get(item.kind, 0)) + 1
+	for kind in here:
+		var n: int = here[kind]
+		var item_name := WorldItem.display_name(kind)
+		parts.append("%d %s" % [n, item_name if n == 1 else ("nueces" if kind == WorldItem.NUT else item_name + "s")])
 	return " · ".join(parts)
 
 
@@ -406,6 +431,8 @@ func action_label(o: CrowState) -> String:
 		if o.is_perched(ecosystem):
 			return "en un árbol"
 		return "echado" if o is AnimalState else "descansando"
+	if o.action == CrowState.Action.HANDLING:
+		return CrowInteractions.activity_label(o)
 	if o.action == CrowState.Action.CONSUMING and o is AnimalState and o.consuming_need() == &"hunger" \
 			and o.behavior == AnimalState.BEHAVIOR_GRAZE:
 		return "picoteando" if o.def.species_id == &"chicken" else "pastando"
@@ -438,6 +465,8 @@ func _draw() -> void:
 		return
 	for source in ecosystem.sources:
 		_draw_source(source)
+	for item in ecosystem.items:
+		_draw_item(item.kind, item.position)
 	if debug_overlay:
 		_draw_debug()
 	_draw_tree_bases()
@@ -582,6 +611,36 @@ func _draw_source(source: ResourceSource) -> void:
 	draw_rect(Rect2(p + Vector2(-2 + glint, -1), Vector2(2, 1)), Color(1, 1, 1, 0.6))
 
 
+## Nuez (bolita marrón), ramita (palito) o escondite (tierra removida).
+func _draw_item(kind: StringName, pos: Vector2) -> void:
+	var p := pos.round()
+	if _items_tex != null and ITEM_FRAMES.has(kind):
+		draw_texture_rect_region(_items_tex, Rect2(p - ITEM_FRAME * 0.5, ITEM_FRAME),
+				Rect2(Vector2(ITEM_FRAMES[kind], 0) * ITEM_FRAME, ITEM_FRAME))
+		return
+	match kind:
+		WorldItem.NUT:
+			_draw_ellipse(p, Vector2(2.0, 1.6), NUT_SHADE)
+			_draw_ellipse(p + Vector2(0, -0.5), Vector2(1.5, 1.1), NUT_COLOR)
+		WorldItem.TWIG:
+			draw_line(p + Vector2(-3, 1), p + Vector2(3, -1), TWIG_COLOR, 1.0)
+			draw_line(p + Vector2(1, 0), p + Vector2(2, -2), TWIG_COLOR, 1.0)
+		WorldItem.CACHE:
+			_draw_ellipse(p, Vector2(3.0, 1.5), Color(CACHE_COLOR, 0.6))
+			draw_rect(Rect2(p + Vector2(-1, -1), Vector2(1, 1)), Color(CACHE_COLOR.darkened(0.3), 0.7))
+
+
+## Lo que lleva en el pico, mirando hacia donde mira el cuervo.
+func _draw_carried(kind: StringName, pos: Vector2, facing: float) -> void:
+	if _items_tex == null or not ITEM_CARRY_FRAMES.has(kind):
+		_draw_item(kind, pos)
+		return
+	draw_set_transform(pos, 0.0, Vector2(facing, 1.0))
+	draw_texture_rect_region(_items_tex, Rect2(-ITEM_FRAME * 0.5, ITEM_FRAME),
+			Rect2(Vector2(ITEM_CARRY_FRAMES[kind], 0) * ITEM_FRAME, ITEM_FRAME))
+	draw_set_transform(Vector2.ZERO)
+
+
 func _draw_debug() -> void:
 	for crow in ecosystem.organisms():
 		if not crow.alive:
@@ -634,6 +693,10 @@ func _draw_crow(crow: CrowState) -> void:
 	draw_set_transform(at.round(), 0.0, Vector2(facing, 1.0))
 	draw_texture_rect_region(_crow_tex, Rect2(-CROW_ANCHOR, CROW_FRAME), src)
 	draw_set_transform(Vector2.ZERO)
+	if crow.carrying != &"":
+		# En la punta del pico (más abajo cuando picotea o manipula algo).
+		var beak := Vector2(9.0, -8.0) if row_info[0] == 3 else Vector2(8.0, -12.0)
+		_draw_carried(crow.carrying, at.round() + Vector2(beak.x * facing, beak.y), facing)
 
 
 ## Etapa del cadáver (0 fresco, 1 hinchado, 2 restos, 3 huesos).

@@ -14,6 +14,11 @@ var animals: Array[AnimalState] = []
 ## no están tienen el pasto completo.
 var pasture: Dictionary = {}
 var sources: Array[ResourceSource] = []
+## Objetos sueltos: nueces, ramitas y escondites de comida (ver WorldItem).
+var items: Array[WorldItem] = []
+## Larvas comidas de la corteza de cada árbol: celda -> fracción que queda
+## [0, 1). Los árboles que no están tienen todas.
+var bark_grubs: Dictionary = {}
 var events: Array[Dictionary] = []
 var current_tick: int = 0
 ## Semilla de la que se derivan los flujos aleatorios de cada organismo.
@@ -138,6 +143,10 @@ func step(tick_index: int) -> void:
 		if source.tick(mult):
 			log_event(&"resource_regenerated", {"source": source.id})
 	_regrow_pasture(tick_index)
+	_regrow_grubs(tick_index)
+	if tick_index % SimTime.TICKS_PER_HOUR == 0:
+		_drop_from_trees(tick_index)
+		_age_items(tick_index)
 	for crow in crows:
 		crow.tick(self, tick_index)
 	for animal in animals:
@@ -175,6 +184,153 @@ func _regrow_pasture(tick_index: int) -> void:
 			pasture.erase(cell)
 		else:
 			pasture[cell] = g
+
+
+# --- Objetos sueltos: nueces, ramitas, escondites ------------------------------
+
+## Probabilidad por hora de que un roble suelte una nuez, por estación
+## (primavera, verano, otoño, invierno).
+const NUT_DROP_CHANCE := [0.0, 0.02, 0.12, 0.0]
+## Probabilidad por hora de que un árbol suelte una ramita.
+const TWIG_DROP_CHANCE := 0.006
+## Máximo de nueces y de ramitas sueltas junto a un mismo árbol.
+const MAX_NUTS_PER_TREE := 3
+const MAX_TWIGS_PER_TREE := 1
+## Una nuez en el suelo se pudre, una ramita se deshace y un escondite se
+## echa a perder después de estos ticks.
+const NUT_ROT_TICKS := SimTime.TICKS_PER_DAY * 6
+const TWIG_ROT_TICKS := SimTime.TICKS_PER_DAY * 10
+const CACHE_SPOIL_TICKS := SimTime.TICKS_PER_DAY * 14
+## Especie de árbol que da nueces (ver WorldGrid.TREE_NAMES).
+const NUT_TREE := 0
+## Fracción de las larvas de un árbol que vuelve por tick (1 día).
+const GRUB_REGROW_PER_TICK := 1.0 / 1440.0
+
+
+func add_item(kind: StringName, pos: Vector2, owner_id: int = -1) -> WorldItem:
+	var item := WorldItem.new(_next_id, kind, pos, owner_id, current_tick)
+	_next_id += 1
+	items.append(item)
+	return item
+
+
+func get_item(item_id: int) -> WorldItem:
+	for item in items:
+		if item.id == item_id:
+			return item
+	return null
+
+
+func remove_item(item_id: int) -> WorldItem:
+	for i in items.size():
+		if items[i].id == item_id:
+			var item := items[i]
+			items.remove_at(i)
+			return item
+	return null
+
+
+## Objetos a la vista (no los escondites) de [param kind] (o de cualquier
+## tipo si es vacío) a distancia <= [param radius], en orden de id.
+func visible_items(pos: Vector2, radius: float, kind: StringName = &"") -> Array[WorldItem]:
+	var out: Array[WorldItem] = []
+	var r2 := radius * radius
+	for item in items:
+		if item.kind == WorldItem.CACHE or (kind != &"" and item.kind != kind):
+			continue
+		if item.position.distance_squared_to(pos) <= r2:
+			out.append(item)
+	return out
+
+
+## Larvas que quedan en la corteza del árbol de [param cell], de 0 a 1.
+func grubs_at(cell: Vector2i) -> float:
+	return bark_grubs.get(cell, 1.0)
+
+
+## Saca hasta [param amount] de las larvas del árbol. Devuelve lo que sacó.
+func take_grubs(cell: Vector2i, amount: float) -> float:
+	var g := grubs_at(cell)
+	var taken := minf(amount, g)
+	if taken > 0.0:
+		bark_grubs[cell] = g - taken
+	return taken
+
+
+func _regrow_grubs(tick_index: int) -> void:
+	if bark_grubs.is_empty():
+		return
+	var mult := climate.regen_mult(&"hunger", tick_index) if climate != null else 1.0
+	for cell in bark_grubs.keys():
+		var g: float = bark_grubs[cell] + GRUB_REGROW_PER_TICK * mult
+		if g >= 1.0 or grid == null or not grid.has_tree(cell):
+			bark_grubs.erase(cell)
+		else:
+			bark_grubs[cell] = g
+
+
+## Cada hora los robles sueltan nueces (sobre todo en otoño) y cualquier
+## árbol, alguna ramita. Sin usar el RNG de nadie: el azar sale de la semilla,
+## el tick y la celda, así un mundo cargado sigue igual.
+func _drop_from_trees(tick_index: int) -> void:
+	if grid == null or grid.trees.is_empty():
+		return
+	var nut_chance: float = NUT_DROP_CHANCE[SimTime.season(tick_index)]
+	var near := {}  # celda del árbol -> {kind: cuántos}
+	for item in items:
+		if item.kind == WorldItem.CACHE or item.owner != -1:
+			continue
+		var c := grid.world_to_cell(item.position)
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				var t := c + Vector2i(dx, dy)
+				if grid.trees.has(t):
+					var counts: Dictionary = near.get(t, {})
+					counts[item.kind] = int(counts.get(item.kind, 0)) + 1
+					near[t] = counts
+	for cell in grid.trees:
+		var counts: Dictionary = near.get(cell, {})
+		if grid.trees[cell] == NUT_TREE and nut_chance > 0.0 \
+				and int(counts.get(WorldItem.NUT, 0)) < MAX_NUTS_PER_TREE \
+				and _roll(tick_index, cell, 1) < nut_chance:
+			_drop_near(cell, WorldItem.NUT, tick_index)
+		if int(counts.get(WorldItem.TWIG, 0)) < MAX_TWIGS_PER_TREE and _roll(tick_index, cell, 2) < TWIG_DROP_CHANCE:
+			_drop_near(cell, WorldItem.TWIG, tick_index)
+
+
+func _drop_near(tree: Vector2i, kind: StringName, tick_index: int) -> void:
+	var h := int(_roll(tick_index, tree, 3) * 1000000.0)
+	var offset := Vector2i(h % 3 - 1, floori(h / 3.0) % 3 - 1)
+	var cell := tree + offset
+	if not grid.in_bounds(cell) or not grid.is_passable(cell) or grid.is_water(cell):
+		cell = tree
+	var jitter := Vector2(float(h % 7) - 3.0, float(floori(h / 7.0) % 7) - 3.0)
+	add_item(kind, grid.cell_to_world(cell) + jitter)
+
+
+## Número en [0, 1) estable para (semilla, tick, celda, canal).
+func _roll(tick_index: int, cell: Vector2i, channel: int) -> float:
+	var h := 0x811C9DC5
+	for v in [seed & 0xFFFFFFFF, tick_index, cell.x, cell.y, channel]:
+		for i in 4:
+			h = ((h ^ ((v >> (i * 8)) & 0xFF)) * 0x01000193) & 0xFFFFFFFF
+	return float(h) / 4294967296.0
+
+
+## Las nueces se pudren, las ramitas se deshacen y los escondites se echan a perder.
+func _age_items(tick_index: int) -> void:
+	for i in range(items.size() - 1, -1, -1):
+		var item := items[i]
+		var limit := NUT_ROT_TICKS
+		match item.kind:
+			WorldItem.TWIG:
+				limit = TWIG_ROT_TICKS
+			WorldItem.CACHE:
+				limit = CACHE_SPOIL_TICKS
+		if tick_index - item.since_tick >= limit:
+			items.remove_at(i)
+			if item.kind == WorldItem.CACHE:
+				log_event(&"cache_spoiled", {"item": item.id, "owner": item.owner})
 
 
 ## Velocidad relativa de descomposición de los cuerpos: se duplica cada 10 °C
@@ -274,6 +430,10 @@ func paint_terrain(pos: Vector2, terrain_id: StringName) -> bool:
 		var food := _food_in(cell)
 		if food != null and (def.is_water or not def.passable):
 			remove_source(food.id, &"flood")
+		if def.is_water or not def.passable:
+			for i in range(items.size() - 1, -1, -1):
+				if grid.world_to_cell(items[i].position) == cell:
+					items.remove_at(i)
 	return changed
 
 
@@ -454,6 +614,8 @@ func to_dict() -> Dictionary:
 		"animals": animals.map(func(a): return a.to_dict()),
 		"pasture": _pasture_to_array(),
 		"sources": sources.map(func(s): return s.to_dict()),
+		"items": items.map(func(i): return i.to_dict()),
+		"bark_grubs": _cells_to_float_array(bark_grubs),
 		"events": events.duplicate(true),
 		"climate": climate.to_dict() if climate != null else {},
 	}
@@ -496,6 +658,11 @@ static func from_dict(data: Dictionary, setup: EcosystemSetup) -> EcosystemState
 		var animal := AnimalState.new(int(a.get("id", 0)), adef)
 		animal.load_dict(a)
 		eco.animals.append(animal)
+	for i in data.get("items", []):
+		eco.items.append(WorldItem.from_dict(i))
+	var bark: Array = data.get("bark_grubs", [])
+	for i in range(0, bark.size() - 2, 3):
+		eco.bark_grubs[Vector2i(int(bark[i]), int(bark[i + 1]))] = float(bark[i + 2])
 	var past: Array = data.get("pasture", [])
 	for i in range(0, past.size() - 2, 3):
 		eco.pasture[Vector2i(int(past[i]), int(past[i + 1]))] = float(past[i + 2])
@@ -506,11 +673,15 @@ static func from_dict(data: Dictionary, setup: EcosystemSetup) -> EcosystemState
 
 ## Pasto comido como lista plana [x, y, valor, ...] en orden de celda.
 func _pasture_to_array() -> Array:
-	var cells := pasture.keys()
+	return _cells_to_float_array(pasture)
+
+
+static func _cells_to_float_array(d: Dictionary) -> Array:
+	var cells := d.keys()
 	cells.sort_custom(func(a, b): return a.y < b.y or (a.y == b.y and a.x < b.x))
 	var out := []
 	for c in cells:
-		out.append_array([c.x, c.y, pasture[c]])
+		out.append_array([c.x, c.y, d[c]])
 	return out
 
 
